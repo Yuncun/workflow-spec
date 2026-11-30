@@ -1,0 +1,3 @@
+ok: false
+errors:
+  - { code: invalid_workflow, path: "" }

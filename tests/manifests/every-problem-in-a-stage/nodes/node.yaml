@@ -1,0 +1,10 @@
+# Two problems that need the catalog: the node's workflow runs the node itself, and it opens an
+# issue while the node claims no effects. A checker reports both, not only the first (SPEC.md, Annex A.3).
+name: test/m-round
+version: 1.0.0
+description: A workflow node whose workflow runs itself and opens an issue.
+inputSchema: { type: object, properties: {} }
+outputSchema: { type: object, properties: {}, required: [] }
+effects: none
+secrets: [GITHUB_TOKEN]
+runtime: { workflow: { path: flows/round.yaml, digest: "sha256:da43e007d73d5f3f33f05946e68d7d2b6d17f2c29ca24c2530a36768bf928563" } }

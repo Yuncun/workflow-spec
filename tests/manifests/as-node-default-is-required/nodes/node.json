@@ -1,0 +1,41 @@
+{
+  "name": "test/m-default-output",
+  "version": "1.0.0",
+  "description": "A workflow node with an output taken from an input that has a default.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "style": {
+        "type": "string",
+        "default": "short"
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "style": {
+        "type": "string",
+        "default": "short"
+      }
+    },
+    "required": [
+      "url",
+      "style"
+    ]
+  },
+  "effects": "writes",
+  "secrets": [
+    "GITHUB_TOKEN"
+  ],
+  "runtime": {
+    "workflow": {
+      "path": "flows/inner.yaml",
+      "digest": "sha256:ff6eaeca71a798342f163331255874d39544da2ec1f074633e413cc98b1decb2"
+    }
+  }
+}

@@ -1,9 +1,0 @@
-# Read second. test/m-writer was left out as soon as it failed, so this step's workflow fails
-# checking, rather than using a step whose effects are higher (SPEC.md, [manifest.left-out]).
-name: test/m-caller
-version: 1.0.0
-description: A workflow step that only reads and uses test/m-writer.
-inputSchema: { type: object, properties: {} }
-outputSchema: { type: object, properties: {}, required: [] }
-effects: reads
-runtime: { workflow: { path: flows/caller.yaml, digest: "sha256:53ff5067c0d7d57e4f79ebe4f9e1aa689b364cad2f8b408abc24fa0f84b5b97b" } }

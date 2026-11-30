@@ -1,6 +1,6 @@
 # Fetch a failed run's logs, have a model write a report, and file it as an issue.
 # Check it with:
-#   wfspec check examples/workflows/ci-triage.yaml --catalog examples/steps
+#   wfspec check examples/workflows/ci-triage.yaml --catalog examples/nodes
 name: acme/ci-triage
 version: 1.2.0
 title: Triage a failed CI run
@@ -21,9 +21,9 @@ inputSchema:
       default: short
   required: [repo, run_id]
 outputs:
-  report: { from: steps.triage.outputs.report }
-  issue: { from: steps.file.outputs.url }
-steps:
+  report: { from: nodes.triage.outputs.report }
+  issue: { from: nodes.file.outputs.url }
+nodes:
   logs:
     uses: acme/fetch-ci-logs@2.1.0
     with:
@@ -32,12 +32,12 @@ steps:
   triage:
     uses: acme/triage-logs@0.4.1
     with:
-      logs: { from: steps.logs.outputs.logs }
+      logs: { from: nodes.logs.outputs.logs }
       style: { from: inputs.style }
   file:
     uses: acme/open-issue@1.0.3
     with:
       repo: { from: inputs.repo }
-      title: { from: steps.triage.outputs.title }
-      body: { from: steps.triage.outputs.report }
+      title: { from: nodes.triage.outputs.title }
+      body: { from: nodes.triage.outputs.report }
       labels: [ci-failure]

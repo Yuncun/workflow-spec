@@ -1,7 +1,7 @@
-# A runner checks the content a manifest pins before the step runs (SPEC.md, [run.pinned]).
-steps:
+# A runner checks the content a node definition pins before the node runs (SPEC.md, [run.pinned]).
+nodes:
   ok: { uses: test/pinned-ok@1.0.0 }
   changed: { uses: test/pinned-changed@1.0.0 }
 outputs:
-  ok: { from: steps.ok.outputs.text }
-  changed: { from: steps.changed.outputs.text }
+  ok: { from: nodes.ok.outputs.text }
+  changed: { from: nodes.changed.outputs.text }

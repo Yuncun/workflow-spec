@@ -1,0 +1,67 @@
+{
+  "name": "test/m-required-order",
+  "version": "1.0.0",
+  "description": "Open a weekly report issue for a person, as a workflow.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "person": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "string"
+          },
+          "last": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "last",
+          "first"
+        ]
+      }
+    },
+    "required": [
+      "person"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "person": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "string"
+          },
+          "last": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "last",
+          "first"
+        ]
+      }
+    },
+    "required": [
+      "url",
+      "person"
+    ]
+  },
+  "effects": "writes",
+  "deterministic": false,
+  "secrets": [
+    "GITHUB_TOKEN"
+  ],
+  "runtime": {
+    "workflow": {
+      "path": "flows/inner.yaml",
+      "digest": "sha256:2ab2dc332b4bd2bc946692435c1784548f84e3751258d8df96d95ad65f676d90"
+    }
+  }
+}

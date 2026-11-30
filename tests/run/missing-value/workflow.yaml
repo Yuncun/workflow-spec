@@ -1,6 +1,6 @@
 # A missing value leaves the input unset, so its default applies (SPEC.md, [run.missing-value]).
-steps:
+nodes:
   maybe: { uses: test/maybe-name@1.0.0, with: { give: false } }
-  hello: { uses: test/greet@1.0.0, with: { name: { from: steps.maybe.outputs.name } } }
+  hello: { uses: test/greet@1.0.0, with: { name: { from: nodes.maybe.outputs.name } } }
 outputs:
-  greeting: { from: steps.hello.outputs.greeting }
+  greeting: { from: nodes.hello.outputs.greeting }

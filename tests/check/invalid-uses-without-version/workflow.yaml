@@ -1,4 +1,4 @@
-steps:
+nodes:
   emit: { uses: test/emit-values }
 outputs:
-  label: { from: steps.emit.outputs.label }
+  label: { from: nodes.emit.outputs.label }

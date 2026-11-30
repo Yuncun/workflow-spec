@@ -4,4 +4,4 @@ description: Give an output file that is a link to a file outside the work folde
 inputSchema: { type: object, properties: {} }
 outputSchema: { type: object, properties: { file: { $ref: urn:wfspec:file } }, required: [file] }
 effects: none
-runtime: { process: { command: [python3, programs/step.py, escape-output] } }
+runtime: { process: { command: [python3, programs/node.py, escape-output] } }

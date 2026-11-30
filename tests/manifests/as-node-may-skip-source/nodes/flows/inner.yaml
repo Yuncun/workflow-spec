@@ -1,0 +1,12 @@
+# The workflow inside test/m-skip-source. The output text comes straight from a node that may
+# skip, so it isn't required, though that node lists it as required (SPEC.md, [publish.as-node]).
+inputSchema:
+  type: object
+  properties:
+    topic: { type: string }
+  required: [topic]
+nodes:
+  maybe: { uses: test/m-skipper@1.0.0 }
+outputs:
+  text: { from: nodes.maybe.outputs.text }
+  topic: { from: inputs.topic }

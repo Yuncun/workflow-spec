@@ -1,0 +1,7 @@
+# A workflow node waits for all its inputs, so no node inside it starts when one of them fails (SPEC.md, [run.workflow-node]).
+nodes:
+  broken: { uses: test/fail@1.0.0, with: { text: x } }
+  both: { uses: test/two-texts@1.0.0, with: { first: { from: nodes.broken.outputs.text }, second: hi } }
+outputs:
+  loud: { from: nodes.both.outputs.loud }
+  same: { from: nodes.both.outputs.same }

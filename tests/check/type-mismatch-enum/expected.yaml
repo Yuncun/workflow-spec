@@ -1,4 +1,4 @@
 ok: false
 errors:
-  - { code: type_mismatch, path: "/steps/take/with/mode" }
+  - { code: type_mismatch, path: "/nodes/take/with/mode" }
 warnings: []

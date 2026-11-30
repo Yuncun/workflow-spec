@@ -1,4 +1,4 @@
 ok: false
 errors:
-  - { code: unknown_input, path: "/subgraphs/unused/steps/take/with/txt" }
+  - { code: unknown_input, path: "/subgraphs/unused/nodes/take/with/txt" }
 warnings: []

@@ -5,4 +5,4 @@ inputSchema: { type: object, properties: { text: { type: string } }, required: [
 outputSchema: { type: object, properties: { text: { type: string } }, required: [text] }
 effects: none
 deterministic: true
-runtime: { process: { command: [python3, programs/step.py, upper] } }
+runtime: { process: { command: [python3, programs/node.py, upper] } }

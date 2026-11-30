@@ -1,0 +1,37 @@
+{
+  "name": "test/m-skip-source",
+  "version": "1.0.0",
+  "description": "A workflow node with an output taken from a node that may skip.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "topic": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "topic"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string"
+      },
+      "topic": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "topic"
+    ]
+  },
+  "effects": "none",
+  "runtime": {
+    "workflow": {
+      "path": "flows/inner.yaml",
+      "digest": "sha256:e04f350df77b6578b00508ca07b65a52092bc427b62faecdb117e05ba87f2eca"
+    }
+  }
+}

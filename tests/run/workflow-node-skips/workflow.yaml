@@ -1,0 +1,6 @@
+# When a node inside a workflow node skips, its outputs are missing but the workflow node doesn't skip, so a node that reads one gets its input's default (SPEC.md, [run.workflow-node]).
+nodes:
+  pick: { uses: test/first-or-none@1.0.0, with: { items: [] } }
+  hello: { uses: test/greet@1.0.0, with: { name: { from: nodes.pick.outputs.item } } }
+outputs:
+  greeting: { from: nodes.hello.outputs.greeting }

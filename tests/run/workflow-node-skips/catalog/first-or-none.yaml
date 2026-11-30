@@ -1,0 +1,8 @@
+name: test/first-or-none
+version: 1.0.0
+description: Give the first item of a list, or no item when the list is empty, as a workflow.
+inputSchema: { type: object, properties: { items: { type: array, items: { type: string } } }, required: [items] }
+outputSchema: { type: object, properties: { item: { type: string } }, required: [] }
+effects: none
+deterministic: true
+runtime: { workflow: { path: workflows/first-or-none.yaml, digest: "sha256:00bba592674a0dbf0abdf719d9ecbc6e514c9cd71b9974e945320ac252491649" } }

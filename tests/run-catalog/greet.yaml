@@ -5,4 +5,4 @@ inputSchema: { type: object, properties: { name: { type: string, maxLength: 10, 
 outputSchema: { type: object, properties: { greeting: { type: string } }, required: [greeting] }
 effects: none
 deterministic: true
-runtime: { process: { command: [python3, programs/step.py, greet] } }
+runtime: { process: { command: [python3, programs/node.py, greet] } }

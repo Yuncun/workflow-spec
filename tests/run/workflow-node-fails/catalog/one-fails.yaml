@@ -1,0 +1,7 @@
+name: test/one-fails
+version: 1.0.0
+description: Give back the text in capitals, and run a node that fails, as a workflow.
+inputSchema: { type: object, properties: { text: { type: string } }, required: [text] }
+outputSchema: { type: object, properties: { loud: { type: string }, broken: { type: string } }, required: [loud, broken] }
+effects: reads
+runtime: { workflow: { path: workflows/one-fails.yaml, digest: "sha256:ef3422780f8f46ceb9a6ef403f9d15e3d9415a57930fc04d4b1fc306d3279c58" } }

@@ -1,4 +1,4 @@
 status: succeeded
 outputs: { loud: HI }
-steps:
+nodes:
   shout: { status: succeeded, outputs: { loud: HI } }

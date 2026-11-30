@@ -5,4 +5,4 @@ inputSchema: { type: object, properties: { text: { type: string } }, required: [
 outputSchema: { type: object, properties: { file: { $ref: urn:wfspec:file, x-mediaType: text/plain } }, required: [file] }
 effects: none
 deterministic: true
-runtime: { process: { command: [python3, programs/step.py, make-file] } }
+runtime: { process: { command: [python3, programs/node.py, make-file] } }

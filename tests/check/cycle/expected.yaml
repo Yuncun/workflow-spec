@@ -1,4 +1,4 @@
 ok: false
 errors:
-  - { code: cycle, path: "/steps/first" }
+  - { code: cycle, path: "/nodes/first" }
 warnings: []

@@ -1,4 +1,4 @@
 ok: false
 errors:
-  - { code: type_mismatch, path: "/steps/closed/with/settings" }
+  - { code: type_mismatch, path: "/nodes/closed/with/settings" }
 warnings: []

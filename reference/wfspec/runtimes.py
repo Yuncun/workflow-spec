@@ -1,4 +1,4 @@
-"""How the reference runner starts one step, for the `process` runtime kind in drafts/runtime.md:
+"""How the reference runner starts one node, for the `process` runtime kind in drafts/runtime.md:
 a program on this machine.
 """
 
@@ -23,7 +23,7 @@ SANDBOX = shutil.which("sandbox-exec")  # macOS; elsewhere the runner can't enfo
 
 
 class StepFailed(Exception):
-    """A step failed. `code` is one of the run-time error codes (SPEC.md, [run.error-codes])."""
+    """A node failed. `code` is one of the run-time error codes (SPEC.md, [run.error-codes])."""
 
     def __init__(self, code: str, message: str, logs: bytes = b""):
         super().__init__(message)
@@ -32,7 +32,7 @@ class StepFailed(Exception):
 
 @dataclass
 class Outcome:
-    """What a step gave back: outputs, or a reason it skipped (SPEC.md, [run.skip])."""
+    """What a node gave back: outputs, or a reason it skipped (SPEC.md, [run.skip])."""
 
     outputs: dict | None = None
     skipped: str | None = None
@@ -66,7 +66,7 @@ def sandbox_profile(effects: str, work: Path, readable: list[Path]) -> str:
     - no reading files under /Users or the home folder, except the folders in `readable`
     - for `none`, no reading the shared temporary folders or other volumes either, and no network
     - no writing outside the work folder
-    - no signals, except to itself, its children and its process group, which is the step's own
+    - no signals, except to itself, its children and its process group, which is the node's own
     The sandbox can't stop a program from reading the environment another program of the same
     user started with, so the runner keeps secrets out of its own (cli.py, _secrets)."""
     private = {Path("/Users"), Path.home().resolve()}
@@ -99,9 +99,9 @@ def check_pinned(folder: Path, digests: dict[str, str]) -> None:
     for name, expected in digests.items():
         path = folder / name
         if not inside(path, folder) or not path.is_file():
-            raise StepFailed("pinned_mismatch", f"the pinned file {name} isn't in the step's folder")
+            raise StepFailed("pinned_mismatch", f"the pinned file {name} isn't in the node's folder")
         if file_digest(path) != expected:
-            raise StepFailed("pinned_mismatch", f"{name} has changed since the step was published")
+            raise StepFailed("pinned_mismatch", f"{name} has changed since the node was published")
 
 
 def home_installation(command: list[str], path: str) -> Path | None:
@@ -145,7 +145,7 @@ def read_inside(folder_fd: int, path: str) -> bytes | None:
 
 
 def _end_group(proc: subprocess.Popen) -> None:
-    """End every process left in a step's process group."""
+    """End every process left in a node's process group."""
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except OSError:
@@ -174,9 +174,9 @@ def run_process(manifest: dict, folder: Path, inputs: dict, secrets: dict[str, s
     effects = manifest["effects"]
     if sandbox and effects != "writes" and not SANDBOX:
         raise StepFailed("failed", "this runner can't enforce effects for programs here, because sandbox-exec isn't available; "
-                                   "run with --no-sandbox to run the step anyway")
+                                   "run with --no-sandbox to run the node anyway")
     check_pinned(folder, runtime.get("digests", {}))
-    with tempfile.TemporaryDirectory(prefix="wfspec-step-", ignore_cleanup_errors=True) as tmp:
+    with tempfile.TemporaryDirectory(prefix="wfspec-node-", ignore_cleanup_errors=True) as tmp:
         work = Path(tmp).resolve()
         counter = iter(range(1_000_000))
 
@@ -221,10 +221,10 @@ def _finish_process(manifest: dict, argv: list[str], folder: Path, env: dict, wo
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         _end_group(proc)
-        raise StepFailed("timeout", f"the step, or a process it left running, ran longer than {timeout:g} seconds",
+        raise StepFailed("timeout", f"the node, or a process it left running, ran longer than {timeout:g} seconds",
                          _leftover_output(proc))
     finally:
-        _end_group(proc)  # what a program leaves running ends with its step
+        _end_group(proc)  # what a program leaves running ends with its node
         if proc.returncode is None:  # the run was cancelled: don't leave the ended program behind, or its pipes open
             _leftover_output(proc)
     logs = stdout + stderr
@@ -240,13 +240,13 @@ def _finish_process(manifest: dict, argv: list[str], folder: Path, env: dict, wo
     def read(path: str, what: str) -> bytes | None:
         try:
             return read_inside(work_fd, path)
-        except ValueError as exc:  # the runner reads outside any sandbox, so only the step's own files
+        except ValueError as exc:  # the runner reads outside any sandbox, so only the node's own files
             raise StepFailed("invalid_output", f"{what} {exc}", logs)
 
     skip = read("skip.txt", "WF_SKIP")
     if skip is not None:
         if not manifest.get("maySkip"):
-            raise StepFailed("failed", "the step skipped, but its manifest doesn't set maySkip", logs)
+            raise StepFailed("failed", "the node skipped, but its node definition doesn't set maySkip", logs)
         return Outcome(skipped=skip.decode(errors="replace").strip() or "nothing to do", logs=logs)
     result = read("outputs.json", "WF_OUTPUTS")
     if result is None:
@@ -265,7 +265,7 @@ def _finish_process(manifest: dict, argv: list[str], folder: Path, env: dict, wo
         relative = PurePosixPath(given)  # relative to the folder of WF_OUTPUTS
         if relative.is_absolute():
             if not relative.is_relative_to(str(work)):
-                raise StepFailed("invalid_output", f"the output file {given} isn't inside the step's work folder", logs)
+                raise StepFailed("invalid_output", f"the output file {given} isn't inside the node's work folder", logs)
             relative = relative.relative_to(str(work))
         data = read(str(relative), f"the output file {given}")
         if data is None:

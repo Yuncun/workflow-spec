@@ -38,4 +38,4 @@ All must pass after any change. Then check the documents themselves: that every 
 
 `build_pages.py` writes the documentation site's pages to `docs/.generated`, which isn't committed. CI runs the tests and both checks on every push to main and every pull request, on Linux and macOS; runner cases that need the macOS sandbox are skipped on Linux.
 
-After changing an example step or workflow, run `examples/regenerate.py`. `reference/tests/test_examples.py` checks that the run records still match.
+After changing an example node or workflow, run `examples/regenerate.py`. `reference/tests/test_examples.py` checks that the run records still match.

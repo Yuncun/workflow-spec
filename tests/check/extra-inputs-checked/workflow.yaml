@@ -1,0 +1,23 @@
+# An input a node doesn't declare must fit its additionalProperties, and have a name an input can have. A node
+# without additionalProperties, or with false, takes none (SPEC.md, [workflow.extra-inputs], [check.unknown-input]).
+nodes:
+  flag:
+    uses: test/take-values@1.0.0
+    with: { text: x }
+  take:
+    uses: test/take-extras@1.0.0
+    with:
+      text: x
+      count: 5
+      flagged: { from: nodes.flag.outputs.done }
+      two words: x
+  plain:
+    uses: test/take-values@1.0.0
+    with: { text: x, idea: x }
+  closed:
+    uses: test/take-closed@1.0.0
+    with: { text: x, idea: x }
+outputs:
+  take: { from: nodes.take.outputs.done }
+  plain: { from: nodes.plain.outputs.done }
+  closed: { from: nodes.closed.outputs.done }

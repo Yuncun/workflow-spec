@@ -4,7 +4,7 @@ SPEC.md, section 6.3 and Annex A.1. The checker proves shapes and leaves limits 
 - an error means the source can produce a value of the wrong shape for the target;
 - a warning means the shapes fit, but a limit on the target (a range, a pattern, a list of
   allowed values...) can't be proven from the source's schema, so the value is checked when
-  the step runs.
+  the node runs.
 """
 
 from __future__ import annotations

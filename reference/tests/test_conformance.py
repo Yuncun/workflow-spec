@@ -1,7 +1,7 @@
 """Runs the language-neutral test cases in ../../tests against the reference checker.
 
 tests/check/<case>/      workflow.yaml or workflow.json, expected.yaml, optional policy.yaml and catalog/
-tests/manifests/<case>/  steps/*.yaml, expected.yaml
+tests/manifests/<case>/  nodes/*.yaml, expected.yaml
 A case passes when the (code, path) pairs match exactly; messages aren't compared.
 """
 
@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 from wfspec import Issue, ParseError, check, load_catalog, load_document
-from wfspec.documents import check_step
+from wfspec.documents import check_node
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOG_DIRS = [ROOT / "examples" / "steps", ROOT / "tests" / "catalog"]
+CATALOG_DIRS = [ROOT / "examples" / "nodes", ROOT / "tests" / "catalog"]
 CHECK_CASES = sorted(p for p in (ROOT / "tests" / "check").iterdir() if p.is_dir())
 MANIFEST_CASES = sorted(p for p in (ROOT / "tests" / "manifests").iterdir() if p.is_dir())
 
@@ -46,16 +46,16 @@ def test_check_case(case: Path):
 @pytest.mark.parametrize("case", MANIFEST_CASES, ids=lambda p: p.name)
 def test_manifest_case(case: Path):
     expected = load_document(case / "expected.yaml")
-    catalog = load_catalog([ROOT / "examples" / "steps", case / "steps"])
-    problems = [i for i in catalog.problems if Path(i.file).parent == case / "steps"]
+    catalog = load_catalog([ROOT / "examples" / "nodes", case / "nodes"])
+    problems = [i for i in catalog.problems if Path(i.file).parent == case / "nodes"]
     assert pairs(problems) == pairs(expected.get("errors")), [i.message for i in problems]
 
 
 @pytest.mark.parametrize("case", MANIFEST_CASES, ids=lambda p: p.name)
-def test_check_step_agrees_with_the_catalog(case: Path):
-    """`wfspec check-step` reports, for each manifest, what loading it into a catalog reports."""
-    dirs = [ROOT / "examples" / "steps", case / "steps"]
+def test_check_node_agrees_with_the_catalog(case: Path):
+    """`wfspec check-node` reports, for each manifest, what loading it into a catalog reports."""
+    dirs = [ROOT / "examples" / "nodes", case / "nodes"]
     catalog = load_catalog(dirs)
-    for path in sorted(p for p in (case / "steps").iterdir() if p.suffix in (".yaml", ".yml", ".json") and p.is_file()):
+    for path in sorted(p for p in (case / "nodes").iterdir() if p.suffix in (".yaml", ".yml", ".json") and p.is_file()):
         expected = [i for i in catalog.problems if i.file == str(path)]
-        assert pairs(check_step(path, dirs)) == pairs(expected), path.name
+        assert pairs(check_node(path, dirs)) == pairs(expected), path.name

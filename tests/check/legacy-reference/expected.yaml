@@ -1,0 +1,5 @@
+ok: false
+errors:
+  - { code: bad_reference, path: "/outputs/text" }
+warnings:
+  - { code: node_never_runs, path: "/nodes/emit" }

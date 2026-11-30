@@ -1,5 +1,5 @@
 ok: true
 errors: []
 warnings:
-  - { code: type_unchecked, path: "/steps/take/with/closed" }
-  - { code: type_unchecked, path: "/steps/take/with/record" }
+  - { code: type_unchecked, path: "/nodes/take/with/closed" }
+  - { code: type_unchecked, path: "/nodes/take/with/record" }

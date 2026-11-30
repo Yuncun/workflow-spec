@@ -1,12 +1,12 @@
 # A subgraph uses itself (SPEC.md, [workflow.subgraph-use]).
-steps:
+nodes:
   start: { uses: subgraphs.again, with: { text: hi } }
 outputs:
-  text: { from: steps.start.outputs.text }
+  text: { from: nodes.start.outputs.text }
 subgraphs:
   again:
     inputSchema: { type: object, properties: { text: { type: string } }, required: [text] }
-    steps:
+    nodes:
       next: { uses: subgraphs.again, with: { text: { from: inputs.text } } }
     outputs:
-      text: { from: steps.next.outputs.text }
+      text: { from: nodes.next.outputs.text }

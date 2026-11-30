@@ -1,0 +1,8 @@
+ok: false
+errors:
+  - { code: unknown_input, path: "/nodes/closed/with/idea" }
+  - { code: unknown_input, path: "/nodes/plain/with/idea" }
+  - { code: invalid_value, path: "/nodes/take/with/count" }
+  - { code: type_mismatch, path: "/nodes/take/with/flagged" }
+  - { code: unknown_input, path: "/nodes/take/with/two words" }
+warnings: []

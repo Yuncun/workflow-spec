@@ -1,7 +1,7 @@
 # Workflow outputs resolve the way references in `with` do (SPEC.md, [check.outputs-resolve]).
-steps:
+nodes:
   values: { uses: test/emit-values@1.0.0 }
 outputs:
-  missing: { from: steps.nope.outputs.text }
-  malformed: { from: steps.values.text }
+  missing: { from: nodes.nope.outputs.text }
+  malformed: { from: nodes.values.text }
   not_text: { from: 5 }

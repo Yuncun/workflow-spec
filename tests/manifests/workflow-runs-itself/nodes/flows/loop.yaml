@@ -1,0 +1,4 @@
+nodes:
+  again: { uses: test/m25@1.0.0 }
+outputs:
+  done: { from: nodes.again.outputs.done }

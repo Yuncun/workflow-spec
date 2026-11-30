@@ -1,5 +1,5 @@
 ok: false
 errors:
-  - { code: type_mismatch, path: "/steps/required-any/with/value" }
-  - { code: type_mismatch, path: "/steps/required-text/with/text" }
+  - { code: type_mismatch, path: "/nodes/required-any/with/value" }
+  - { code: type_mismatch, path: "/nodes/required-text/with/text" }
 warnings: []

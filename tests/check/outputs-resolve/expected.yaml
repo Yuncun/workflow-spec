@@ -4,4 +4,4 @@ errors:
   - { code: bad_reference, path: "/outputs/malformed" }
   - { code: bad_reference, path: "/outputs/not_text" }
 warnings:
-  - { code: step_never_runs, path: "/steps/values" }
+  - { code: node_never_runs, path: "/nodes/values" }

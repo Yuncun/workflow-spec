@@ -1,4 +1,4 @@
-"""How the reference runner keeps a program step to itself (drafts/runtime.md, section 1): what it
+"""How the reference runner keeps a program node to itself (drafts/runtime.md, section 1): what it
 leaves running, the files the runner reads after it, other processes, and the runner's own
 environment. These need processes the test cases in tests/run can't describe."""
 
@@ -56,23 +56,23 @@ def test_read_inside_follows_no_links(tmp_path):
         os.close(fd)
 
 
-def test_a_step_leaves_no_process_running(tmp_path):
-    record = run({"steps": {"left": {"uses": "test/leave-child@1.0.0"}},
-                  "outputs": {"pid": {"from": "steps.left.outputs.pid"}}}, tmp_path)
+def test_a_node_leaves_no_process_running(tmp_path):
+    record = run({"nodes": {"left": {"uses": "test/leave-child@1.0.0"}},
+                  "outputs": {"pid": {"from": "nodes.left.outputs.pid"}}}, tmp_path)
     assert record["status"] == "succeeded", record
     pid = record["outputs"]["pid"]
     deadline = time.monotonic() + 5
     while alive(pid) and time.monotonic() < deadline:
         time.sleep(0.05)
-    assert not alive(pid), "a process the step started is still running after it"
+    assert not alive(pid), "a process the node started is still running after it"
 
 
 @pytest.mark.skipif(SANDBOX is None, reason="needs the macOS sandbox")
-def test_a_sandboxed_step_cant_signal_other_processes(tmp_path):
+def test_a_sandboxed_node_cant_signal_other_processes(tmp_path):
     other = subprocess.Popen(["/bin/sleep", "30"])
     try:
-        record = run({"steps": {"sent": {"uses": "test/signal@1.0.0", "with": {"pid": other.pid}}},
-                      "outputs": {"sent": {"from": "steps.sent.outputs.sent"}}}, tmp_path)
+        record = run({"nodes": {"sent": {"uses": "test/signal@1.0.0", "with": {"pid": other.pid}}},
+                      "outputs": {"sent": {"from": "nodes.sent.outputs.sent"}}}, tmp_path)
         assert record["outputs"] == {"sent": False}, record
     finally:
         other.kill()
@@ -83,8 +83,8 @@ def test_the_runner_keeps_secrets_out_of_its_environment(tmp_path):
     """Any program of the same user can read the environment another program started with, and the
     sandbox can't stop it, so the runner mustn't hold secrets there (SPEC.md, [run.secrets-named])."""
     workflow = tmp_path / "workflow.yaml"
-    workflow.write_text(json.dumps({"steps": {"looked": {"uses": "test/parent-env@1.0.0", "with": {"name": "TOKEN_A"}}},
-                                    "outputs": {"seen": {"from": "steps.looked.outputs.seen"}}}))
+    workflow.write_text(json.dumps({"nodes": {"looked": {"uses": "test/parent-env@1.0.0", "with": {"name": "TOKEN_A"}}},
+                                    "outputs": {"seen": {"from": "nodes.looked.outputs.seen"}}}))
     command = [sys.executable, "-m", "wfspec.cli", "run", str(workflow), "--catalog", str(CATALOG),
                "--secret", "TOKEN_A", "--store", str(tmp_path / "store"), "--json"]
     command += [arg for p in PYTHON for arg in ("--allow-read", str(p))] + ([] if SANDBOX else ["--no-sandbox"])
@@ -102,8 +102,8 @@ def test_programs_read_the_home_folder_only_where_granted(tmp_path):
     home = Path(tempfile.mkdtemp(prefix=".wfspec-test-", dir=Path.home()))
     try:
         (home / "private.txt").write_text("private")
-        workflow = {"steps": {"read": {"uses": "test/try-read-reads@1.0.0", "with": {"path": str(home / "private.txt")}}},
-                    "outputs": {"read": {"from": "steps.read.outputs.read"}}}
+        workflow = {"nodes": {"read": {"uses": "test/try-read-reads@1.0.0", "with": {"path": str(home / "private.txt")}}},
+                    "outputs": {"read": {"from": "nodes.read.outputs.read"}}}
         assert run(workflow, tmp_path / "ungranted")["outputs"] == {"read": False}
         assert run(workflow, tmp_path / "granted", readable=(home,))["outputs"] == {"read": True}
     finally:

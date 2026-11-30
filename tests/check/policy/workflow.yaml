@@ -1,6 +1,6 @@
-# A policy applies to every step, needed or not (SPEC.md, [check.policy]): logs never runs, but it
+# A policy applies to every node, needed or not (SPEC.md, [check.policy]): logs never runs, but it
 # needs a secret this caller doesn't have.
-steps:
+nodes:
   post:
     uses: test/post-summary@1.0.0
     with:

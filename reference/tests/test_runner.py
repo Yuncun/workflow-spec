@@ -22,7 +22,7 @@ from wfspec.store import Store
 ROOT = Path(__file__).resolve().parents[2]
 CASES = sorted(p for p in (ROOT / "tests" / "run").iterdir() if p.is_dir())
 # The optional features of SPEC.md, section 3, and the runtime kinds a case can need. The reference runner has them all.
-NEEDS = {"workflow-step", "file-inputs", "run-record"}
+NEEDS = {"workflow-node", "file-inputs", "run-record"}
 # The test programs run python3. When it's installed under a home folder, as on GitHub's macOS
 # runners, the sandbox lets programs read it only when granted, as a person would grant it.
 PYTHON = [p for p in [home_installation(["python3"], os.environ.get("PATH", ""))] if p]
@@ -75,7 +75,7 @@ def test_run_case(case: Path, tmp_path: Path):
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     listener.listen()
-    (tmp_path / "outside.txt").write_text("data no step is given")
+    (tmp_path / "outside.txt").write_text("data no node is given")
     places = {"{tmp}": str(tmp_path), "{port}": listener.getsockname()[1], "{case}": str(case)}
     workflow = substitute(load_document(case / "workflow.yaml"), places)
     inputs = substitute(optional(case, "inputs.yaml", {}), places)
@@ -94,50 +94,50 @@ def test_run_case(case: Path, tmp_path: Path):
 
     expected = load_document(case / "expected.yaml")
     assert schema_issues(record, "urn:wfspec:schema:run", "invalid") == [], "the run record doesn't fit run.schema.json"
-    assert record["status"] == expected["status"], record.get("error") or {s: e.get("error") for s, e in record["steps"].items()}
+    assert record["status"] == expected["status"], record.get("error") or {s: e.get("error") for s, e in record["nodes"].items()}
     if "error" in expected:
         assert record["error"]["code"] == expected["error"], record["error"]
     if "outputs" in expected:
         assert record.get("outputs", {}) == expected["outputs"]
-    for sid, want in (expected.get("steps") or {}).items():
-        assert matches(record["steps"][sid], want), f"{sid}: {json.dumps(record['steps'][sid])[:600]}"
-    if expected.get("steps") == {}:
-        assert record["steps"] == {}
+    for sid, want in (expected.get("nodes") or {}).items():
+        assert matches(record["nodes"][sid], want), f"{sid}: {json.dumps(record['nodes'][sid])[:600]}"
+    if expected.get("nodes") == {}:
+        assert record["nodes"] == {}
     for hidden in expected.get("logs_hide", []):
         for stored in (tmp_path / "store").rglob("*"):
             if stored.is_file():
                 assert hidden.encode() not in stored.read_bytes(), f"{hidden} reached {stored.relative_to(tmp_path)}"
 
 
-def test_a_workflow_file_changed_after_loading_fails_its_step(tmp_path: Path):
-    """A workflow step's file that changes after the catalog is loaded, here into text that no
-    longer parses, fails that step with pinned_mismatch, and the run still gets its record
+def test_a_workflow_file_changed_after_loading_fails_its_node(tmp_path: Path):
+    """A workflow node's file that changes after the catalog is loaded, here into text that no
+    longer parses, fails that node with pinned_mismatch, and the run still gets its record
     (SPEC.md, [run.pinned], [run.record])."""
-    case = ROOT / "tests" / "run" / "workflow-step"
+    case = ROOT / "tests" / "run" / "workflow-node"
     shutil.copytree(case / "catalog", tmp_path / "catalog")
     catalog = load_catalog([ROOT / "tests" / "run-catalog", tmp_path / "catalog"])
     assert catalog.problems == []
-    (tmp_path / "catalog" / "workflows" / "shout.yaml").write_text("steps: [\n")
+    (tmp_path / "catalog" / "workflows" / "shout.yaml").write_text("nodes: [\n")
     store = Store(tmp_path / "store")
     options = Options(store=store, sandbox=SANDBOX is not None, readable=PYTHON)
     record = Runner(catalog, options).run(load_document(case / "workflow.yaml"), {})
     assert record["status"] == "failed"
-    assert record["steps"]["shout"]["error"]["code"] == "pinned_mismatch", record["steps"]["shout"]
+    assert record["nodes"]["shout"]["error"]["code"] == "pinned_mismatch", record["nodes"]["shout"]
     assert record["error"]["code"] == "pinned_mismatch"
     assert (tmp_path / "store" / "runs" / f"{record['id']}.json").is_file()
 
 
 def test_a_write_that_isnt_approved_is_left_out(tmp_path: Path):
-    """Given `approve`, the runner asks before a step that writes (SPEC.md, [run.effects]). A refusal
-    skips that step and the steps that depend on it, the run still succeeds, and `watch` hears of
-    each step as it starts and ends."""
+    """Given `approve`, the runner asks before a node that writes (SPEC.md, [run.effects]). A refusal
+    skips that node and the nodes that depend on it, the run still succeeds, and `watch` hears of
+    each node as it starts and ends."""
     catalog = load_catalog([ROOT / "tests" / "run-catalog"])
     workflow = {
-        "outputs": {"text": {"from": "steps.shout.outputs.text"}, "saved": {"from": "steps.after.outputs.text"}},
-        "steps": {
+        "outputs": {"text": {"from": "nodes.shout.outputs.text"}, "saved": {"from": "nodes.after.outputs.text"}},
+        "nodes": {
             "shout": {"uses": "test/upper@1.0.0", "with": {"text": "hi"}},
-            "save": {"uses": "test/save-text@1.0.0", "with": {"text": {"from": "steps.shout.outputs.text"}, "folder": str(tmp_path), "name": "saved.txt"}},
-            "after": {"uses": "test/echo@1.0.0", "with": {"text": {"from": "steps.save.outputs.path"}}},
+            "save": {"uses": "test/save-text@1.0.0", "with": {"text": {"from": "nodes.shout.outputs.text"}, "folder": str(tmp_path), "name": "saved.txt"}},
+            "after": {"uses": "test/echo@1.0.0", "with": {"text": {"from": "nodes.save.outputs.path"}}},
         },
     }
     asked, heard = [], []
@@ -149,17 +149,16 @@ def test_a_write_that_isnt_approved_is_left_out(tmp_path: Path):
         return Runner(catalog, options).run(workflow, {})
 
     record = run(False)
-    assert asked == [("test/save-text@1.0.0", "HI")]  # only the step that writes is asked about
+    assert asked == [("test/save-text@1.0.0", "HI")]  # only the node that writes is asked about
     assert record["status"] == "succeeded" and record["outputs"] == {"text": "HI"}
-    assert record["steps"]["save"]["status"] == "skipped" and record["steps"]["save"]["reason"] == "not approved"
-    assert record["steps"]["after"]["status"] == "skipped"
+    assert record["nodes"]["save"]["status"] == "skipped" and record["nodes"]["save"]["reason"] == "not approved"
+    assert record["nodes"]["after"]["status"] == "skipped"
     assert not (tmp_path / "saved.txt").exists()
     assert heard == [("shout", "running"), ("shout", "succeeded"), ("save", "running"), ("save", "skipped"), ("after", "skipped")]
     assert schema_issues(record, "urn:wfspec:schema:run", "invalid") == []
 
     record = run(True)
-    assert record["steps"]["save"]["status"] == "succeeded" and (tmp_path / "saved.txt").read_text() == "HI"
-
+    assert record["nodes"]["save"]["status"] == "succeeded" and (tmp_path / "saved.txt").read_text() == "HI"
 
 # ---- a runner that another program drives: an id of its choice, the record so far, cancelling ----
 
@@ -182,13 +181,13 @@ time.sleep(60)
 
 def test_the_record_is_saved_as_the_run_goes(tmp_path: Path):
     """The store holds the run's record from its start, under the id the caller chose, and each
-    step's record changes there as the step starts and ends. Every state fits run.schema.json."""
+    node's record changes there as the node starts and ends. Every state fits run.schema.json."""
     catalog = load_catalog([ROOT / "tests" / "run-catalog"])
     workflow = {
-        "outputs": {"text": {"from": "steps.shout.outputs.text"}},
-        "steps": {
+        "outputs": {"text": {"from": "nodes.shout.outputs.text"}},
+        "nodes": {
             "first": {"uses": "test/echo@1.0.0", "with": {"text": "hi"}},
-            "shout": {"uses": "test/upper@1.0.0", "with": {"text": {"from": "steps.first.outputs.text"}}},
+            "shout": {"uses": "test/upper@1.0.0", "with": {"text": {"from": "nodes.first.outputs.text"}}},
             "spare": {"uses": "test/echo@1.0.0", "with": {"text": "nobody reads this"}},
         },
     }
@@ -198,7 +197,7 @@ def test_the_record_is_saved_as_the_run_goes(tmp_path: Path):
     def watch(sid: str, entry: dict) -> None:
         record = json.loads(saved.read_text())
         assert schema_issues(record, "urn:wfspec:schema:run", "invalid") == []
-        seen.append((sid, entry["status"], record["status"], {s: e["status"] for s, e in record["steps"].items()}))
+        seen.append((sid, entry["status"], record["status"], {s: e["status"] for s, e in record["nodes"].items()}))
 
     options = Options(store=Store(tmp_path / "store"), sandbox=SANDBOX is not None, readable=PYTHON, watch=watch)
     record = Runner(catalog, options).run(workflow, {}, run_id="run_mine")
@@ -223,18 +222,18 @@ def slow_catalog(tmp_path: Path):
 
 
 SLOW_WORKFLOW = {
-    "outputs": {"first": {"from": "steps.first.outputs.text"}, "last": {"from": "steps.after.outputs.text"}},
-    "steps": {
+    "outputs": {"first": {"from": "nodes.first.outputs.text"}, "last": {"from": "nodes.after.outputs.text"}},
+    "nodes": {
         "first": {"uses": "test/echo@1.0.0", "with": {"text": "hi"}},
         "wait": {"uses": "test/slow@1.0.0", "with": {"started": "{started}"}},
-        "after": {"uses": "test/echo@1.0.0", "with": {"text": {"from": "steps.wait.outputs.text"}}},
+        "after": {"uses": "test/echo@1.0.0", "with": {"text": {"from": "nodes.wait.outputs.text"}}},
     },
 }
 
 
-def test_cancelling_while_a_step_runs(tmp_path: Path):
+def test_cancelling_while_a_node_runs(tmp_path: Path):
     """RunCancelled, raised here by a signal as a service would, ends the program that is running.
-    That step fails with the runner's own code x-cancelled, the steps after it are skipped, what
+    That node fails with the runner's own code x-cancelled, the nodes after it are skipped, what
     finished stays in the record, and the run's status is `cancelled`."""
     import signal
     import time
@@ -261,18 +260,18 @@ def test_cancelling_while_a_step_runs(tmp_path: Path):
         signal.signal(signal.SIGUSR1, before)
     assert record["status"] == "cancelled" and "error" not in record
     assert record["outputs"] == {"first": "hi"}
-    assert record["steps"]["first"]["status"] == "succeeded"
-    assert record["steps"]["wait"]["status"] == "failed" and record["steps"]["wait"]["error"]["code"] == "x-cancelled"
-    assert record["steps"]["after"] == {"uses": "test/echo@1.0.0", "status": "skipped", "reason": "the run was cancelled"}
+    assert record["nodes"]["first"]["status"] == "succeeded"
+    assert record["nodes"]["wait"]["status"] == "failed" and record["nodes"]["wait"]["error"]["code"] == "x-cancelled"
+    assert record["nodes"]["after"] == {"uses": "test/echo@1.0.0", "status": "skipped", "reason": "the run was cancelled"}
     assert schema_issues(record, "urn:wfspec:schema:run", "invalid") == []
-    with pytest.raises(ProcessLookupError):  # the program was ended with its step
+    with pytest.raises(ProcessLookupError):  # the program was ended with its node
         os.kill(int(started.read_text()), 0)
 
 
-@pytest.mark.parametrize("when", ["asked", "between steps"])
-def test_cancelling_before_a_step_starts(tmp_path: Path, when: str):
-    """A run cancelled while it waits for an answer about a step that writes, or between two steps,
-    records that step as skipped, or as cut short, and never starts its program."""
+@pytest.mark.parametrize("when", ["asked", "between nodes"])
+def test_cancelling_before_a_node_starts(tmp_path: Path, when: str):
+    """A run cancelled while it waits for an answer about a node that writes, or between two nodes,
+    records that node as skipped, or as cut short, and never starts its program."""
     from wfspec.run import RunCancelled
 
     catalog = slow_catalog(tmp_path)
@@ -286,18 +285,18 @@ def test_cancelling_before_a_step_starts(tmp_path: Path, when: str):
                       watch=(lambda sid, entry: cancel() if (sid, entry["status"]) == ("wait", "running") else None) if when != "asked" else None)
     record = Runner(catalog, options).run(substitute(SLOW_WORKFLOW, {"{started}": str(started)}), {})
     assert record["status"] == "cancelled" and not started.exists()
-    assert record["steps"]["first"]["status"] == "succeeded" and record["outputs"] == {"first": "hi"}
+    assert record["nodes"]["first"]["status"] == "succeeded" and record["outputs"] == {"first": "hi"}
     if when == "asked":
-        assert record["steps"]["wait"]["status"] == "skipped" and record["steps"]["wait"]["reason"] == "the run was cancelled"
+        assert record["nodes"]["wait"]["status"] == "skipped" and record["nodes"]["wait"]["reason"] == "the run was cancelled"
     else:
-        assert record["steps"]["wait"]["error"]["code"] == "x-cancelled"
-    assert record["steps"]["after"]["status"] == "skipped"
+        assert record["nodes"]["wait"]["error"]["code"] == "x-cancelled"
+    assert record["nodes"]["after"]["status"] == "skipped"
     assert schema_issues(record, "urn:wfspec:schema:run", "invalid") == []
     assert json.loads((tmp_path / "store" / "runs" / f"{record['id']}.json").read_text()) == record
 
 
 def test_a_catalog_can_name_single_manifests(tmp_path: Path):
     """load_catalog reads a path that is a file as one manifest, so a registry that keeps each
-    step version in its own folder can load them without reading the other files there."""
+    node version in its own folder can load them without reading the other files there."""
     catalog = load_catalog([ROOT / "tests" / "run-catalog" / "echo.yaml", ROOT / "tests" / "run-catalog" / "upper.yaml"])
-    assert catalog.problems == [] and sorted(catalog.steps) == ["test/echo@1.0.0", "test/upper@1.0.0"]
+    assert catalog.problems == [] and sorted(catalog.nodes) == ["test/echo@1.0.0", "test/upper@1.0.0"]

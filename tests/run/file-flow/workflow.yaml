@@ -1,6 +1,6 @@
-# Files pass between steps by content hash (SPEC.md, [types.file-value]).
-steps:
+# Files pass between nodes by content hash (SPEC.md, [types.file-value]).
+nodes:
   made: { uses: test/make-file@1.0.0, with: { text: hello file } }
-  read: { uses: test/read-file@1.0.0, with: { file: { from: steps.made.outputs.file } } }
+  read: { uses: test/read-file@1.0.0, with: { file: { from: nodes.made.outputs.file } } }
 outputs:
-  text: { from: steps.read.outputs.text }
+  text: { from: nodes.read.outputs.text }

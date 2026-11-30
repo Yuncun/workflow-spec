@@ -1,0 +1,6 @@
+# The workflow inside test/m-flow-uses-left-out. It uses test/m-sneaky, which is left out after
+# this node definition was first checked, so checking it again fails (SPEC.md, [manifest.left-out]).
+nodes:
+  helper: { uses: test/m-sneaky@1.0.0 }
+outputs:
+  done: { from: nodes.helper.outputs.done }

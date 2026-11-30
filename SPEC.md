@@ -1,24 +1,24 @@
 # Workflow format for shared jobs
 
-Draft. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Draft 0.4, with unreleased changes. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-This specification defines a text format for jobs built from published steps. It says how such a job is checked before it runs, and what running it must produce. A job written in the format can be shared as a file, and it runs the same way on any conforming runner.
+This specification defines a text format for jobs built from published nodes. It says how such a job is checked before it runs, and what running it must produce. A job written in the format can be shared as a file, and it runs the same way on any conforming runner.
 
 ## 1. Introduction
 
 *This section is informative.*
 
-A **step** is a published, versioned unit of work with typed inputs and outputs. It can be a program (one that runs an agent, for example) or another workflow. A **workflow** connects steps. Each input of a step gets either a literal value or a reference to a workflow input or to another step's output. All computation, including decisions, lives inside steps.
+A **node** is a published, versioned unit of work with typed inputs and outputs. It can be a program (one that runs an agent, for example) or another workflow. A **workflow** connects nodes. Each input of a node gets either a literal value or a reference to a workflow input or to another node's output. All computation, including decisions, lives inside nodes.
 
 Systems that run workflows are built in layers. This specification covers the format layer, which includes what a run must produce. Each other layer has its own document or is left to platforms:
 
 | Layer | Covers | Document | Status |
 |---|---|---|---|
 | format | files, checking, what a run produces | this specification | draft |
-| step runtime | how a runner starts one step | [drafts/runtime.md](drafts/runtime.md) | draft, not normative |
-| agent access | steps as MCP tools | none | left to platforms |
+| node runtime | how a runner starts one node | [drafts/runtime.md](drafts/runtime.md) | draft, not normative |
+| agent access | nodes as MCP tools | none | left to platforms |
 | service API | starting and watching runs | none | left to platforms |
-| registry | publishing and finding steps | none | left to platforms |
+| registry | publishing and finding nodes | none | left to platforms |
 
 Deferred features and open questions are in [proposals.md](proposals.md). Nothing in that file is normative.
 
@@ -26,16 +26,16 @@ How the parts turn into each other:
 
 | From | Action | Becomes |
 |---|---|---|
-| program | add a manifest, publish | step |
-| steps | connect them in a file | workflow |
+| program | add a node definition, publish | node |
+| nodes | connect them in a file | workflow |
 | workflow | check, then run | run record |
-| workflow | publish | step |
+| workflow | publish | node |
 
 The design goals:
 - Workflows should be portable between platforms.
 - Workflows should be reproducible.
 - It should be clear what a workflow can do before it runs.
-- Steps should be reusable.
+- Nodes should be reusable.
 - Workflows should be easy to read and write, for people and for agents.
 - The format should be easy to implement.
 
@@ -59,20 +59,20 @@ Each testable requirement begins with an id in bold brackets, such as `[check.cy
 
 | Term | Meaning |
 |---|---|
-| step | a published unit of work, described by a manifest |
-| manifest | the document that describes a step (section 5) |
-| step reference | `owner/name@version`, naming one published step exactly |
-| catalog | the manifests a workflow can use |
-| workflow | a document that connects steps (section 7) |
-| subgraph | a workflow used as a step |
-| step id | the key of a step entry in a workflow's `steps` |
+| node | a published unit of work, described by a node definition |
+| node definition | the document that describes a node (section 5) |
+| node reference | `owner/name@version`, naming one published node exactly |
+| catalog | the node definitions a workflow can use |
+| workflow | a document that connects nodes (section 7) |
+| subgraph | a workflow used as a node |
+| node id | the key of a node entry in a workflow's `nodes` |
 | literal | a value written in a workflow |
-| reference | `{from: ...}`: a value taken from a workflow input or from a step's output |
+| reference | `{from: ...}`: a value taken from a workflow input or from a node's output |
 | caller | the person or program that asks for a check or a run |
 | policy | what a caller may do (section 8.4) |
 | run | one execution of a workflow |
 | run record | the document a run produces (section 9.8) |
-| run order | the order in which a run's steps started |
+| run order | the order in which a run's nodes started |
 | checker, runner, publisher | the conformance classes (section 3) |
 | platform | a system that offers a catalog, a publisher and a runner to its callers |
 
@@ -86,28 +86,28 @@ There are three conformance classes. One program can belong to several.
 |---|---|---|
 | checker | reads documents and checks workflows | sections 4 to 8, and Annex A |
 | runner | runs workflows | section 9 apart from the optional features below, the checker's requirements, [types.format], [types.media-type] and [publish.digest] |
-| publisher | publishes steps and workflows | section 10, and the checker's requirements |
+| publisher | publishes nodes and workflows | section 10, and the checker's requirements |
 
 A runner can also support any of these optional features. A runner that supports one follows every rule the feature lists.
 
 | Feature | What the runner does | Rules |
 |---|---|---|
-| `workflow-step` | runs a `workflow` step | sections 5.3 and 7.5 |
+| `workflow-node` | runs a `workflow` node | sections 5.3 and 7.5 |
 | `file-inputs` | takes files among a run's input values | [types.media-type] for a run's inputs |
 | `run-record` | writes run records | [run.record] |
 
 - **[conform.checker-tests]** A checker MUST pass every test case in `tests/check/` and `tests/manifests/`. It passes a case when its `ok` is the expected one and it reports every expected error code. Paths, counts and warnings aren't compared, and neither are problems with a platform's own code ([check.platform-codes]).
 - **[conform.runner-tests]** A runner MUST pass every test case in `tests/run/` whose features and runtime kinds it supports. [tests/README.md](tests/README.md) says what each case needs.
-- **[conform.verdict]** A workflow or manifest that breaks a rule of sections 4 to 8 MUST get at least one error from every checker. One that breaks none MUST get none, apart from errors with a platform's own code ([check.platform-codes]), such as a platform's refusal to run a kind of step.
+- **[conform.verdict]** A workflow or node definition that breaks a rule of sections 4 to 8 MUST get at least one error from every checker. One that breaks none MUST get none, apart from errors with a platform's own code ([check.platform-codes]), such as a platform's refusal to run a kind of node.
 
 Sections 4 to 8 and Annex A say which problems to report, at which paths, for the mistakes people usually make, and the test cases pin those down. They don't settle every combination of mistakes in one file. Where they don't say whether one problem hides another, or how many times to report one, checkers MAY differ.
 
 [tests/README.md](tests/README.md) says what a test case holds.
 
 *Informative.* This specification says what a run must produce, not how a runner works. A runner can be a hosted service, a command-line tool, or an adapter onto another workflow engine. In practice, a runner has to be able to:
-- run a step with JSON values in and JSON values out ([drafts/runtime.md](drafts/runtime.md) describes how, for each runtime kind)
-- store files by content hash and hand them to steps
-- give each step only the secrets its manifest names
+- run a node with JSON values in and JSON values out ([drafts/runtime.md](drafts/runtime.md) describes how, for each runtime kind)
+- store files by content hash and hand them to nodes
+- give each node only the secrets its node definition names
 - refuse a workflow that fails checking, and enforce effects and the caller's policy
 - follow the order, skip and failure rules, and write a run record
 
@@ -124,9 +124,9 @@ This specification leaves these to platforms:
 
 *This section is normative.*
 
-Manifests, workflows and run records are JSON documents. Manifests and workflows may also be written in YAML.
+Node definitions, workflows and run records are JSON documents. Node definitions and workflows may also be written in YAML.
 
-- **[doc.formats]** A manifest or workflow MUST be YAML 1.2 or JSON [[RFC8259](https://www.rfc-editor.org/rfc/rfc8259)], saved as UTF-8, and every value in it MUST be one that JSON can hold. A value YAML can express but JSON can't, such as `!!binary`, `!!set` or a value with a local tag like `!Ref`, is an error. So is text that isn't valid Unicode, such as half of a surrogate pair.
+- **[doc.formats]** A node definition or workflow MUST be YAML 1.2 or JSON [[RFC8259](https://www.rfc-editor.org/rfc/rfc8259)], saved as UTF-8, and every value in it MUST be one that JSON can hold. A value YAML can express but JSON can't, such as `!!binary`, `!!set` or a value with a local tag like `!Ref`, is an error. So is text that isn't valid Unicode, such as half of a surrogate pair.
 - **[doc.yaml-1.2]** A reader MUST read YAML with the YAML 1.2 core schema, so that `yes`, `no`, `on` and `off` are text, not booleans.
 - **[doc.duplicate-keys]** A key that appears twice in one mapping MUST be an error, in YAML and in JSON.
 - **[doc.text-keys]** Every key MUST be text. A date MUST stay the text that was written.
@@ -136,7 +136,7 @@ Manifests, workflows and run records are JSON documents. Manifests and workflows
 
 *Informative.* Many YAML parsers default to YAML 1.1. Many also keep the last of two equal keys without a warning, and accept `<<` and huge numbers. A checker has to test for these itself.
 
-## 5. Step manifest
+## 5. Node definition
 
 *This section is normative.*
 
@@ -147,24 +147,24 @@ Manifests, workflows and run records are JSON documents. Manifests and workflows
 | `name` | yes | `owner/name`, lowercase; only the owner may contain `_` |
 | `version` | yes | a semantic version, such as `2.1.0` |
 | `title` | no | a short display name |
-| `description` | no | what the step does; agents choose steps by it |
+| `description` | no | what the node does; agents choose nodes by it |
 | `inputSchema` | yes | the JSON Schema of an object; each property is a named input |
 | `outputSchema` | yes | the JSON Schema of an object; each property is a named output |
 | `effects` | yes | `none`, `reads` or `writes` (section 5.2) |
 | `deterministic` | no, default false | the same input values always give the same outputs |
-| `maySkip` | no, default false | the step can finish by skipping when it has nothing to do (section 9.4) |
-| `secrets` | no | the names of secrets the step needs, such as `GITHUB_TOKEN` |
-| `runtime` | yes | how the step runs (section 5.3) |
+| `maySkip` | no, default false | the node can finish by skipping when it has nothing to do (section 9.4) |
+| `secrets` | no | the names of secrets the node needs, such as `GITHUB_TOKEN` |
+| `runtime` | yes | how the node runs (section 5.3) |
 | `examples` | no | sample inputs, and optionally outputs |
 
-- **[manifest.schema]** A manifest MUST conform to `schemas/step.schema.json`. A runtime kind is one of the three in section 5.3, or a platform's own whose name starts with `x-`. The schema fixes the fields of the `workflow` kind only; the other kinds are objects whose fields their documents define.
+- **[manifest.schema]** A node definition MUST conform to `schemas/node.schema.json`. A runtime kind is one of the three in section 5.3, or a platform's own whose name starts with `x-`. The schema fixes the fields of the `workflow` kind only; the other kinds are objects whose fields their documents define.
 - **[manifest.extensions]** Fields whose names start with `x-` are reserved for platforms. A checker MUST ignore them.
 
-*Informative.* `name`, `title`, `description`, `inputSchema` and `outputSchema` are the fields of an MCP tool definition, so a platform can offer any step to an agent as a tool.
+*Informative.* `name`, `title`, `description`, `inputSchema` and `outputSchema` are the fields of an MCP tool definition, so a platform can offer any node to an agent as a tool.
 
 ### 5.2 Effects
 
-`effects` says whether a step reads or changes anything outside its inputs:
+`effects` says whether a node reads or changes anything outside its inputs:
 
 | `effects` | Touches outside data |
 |---|---|
@@ -174,12 +174,12 @@ Manifests, workflows and run records are JSON documents. Manifests and workflows
 
 *Informative.*
 - A call to a model counts as `reads`.
-- A step that reads data which can change for the same inputs, such as "the latest build", is `reads` and not deterministic.
-- A step that reads data which can't change once it exists, such as "the logs of finished run 1234", can be `reads` and deterministic, so a runner can reuse its results.
+- A node that reads data which can change for the same inputs, such as "the latest build", is `reads` and not deterministic.
+- A node that reads data which can't change once it exists, such as "the logs of finished run 1234", can be `reads` and deterministic, so a runner can reuse its results.
 
 ### 5.3 Runtime
 
-`runtime` says how a step runs. It has exactly one key, the runtime kind.
+`runtime` says how a node runs. It has exactly one key, the runtime kind.
 
 | Kind | Defined in |
 |---|---|
@@ -187,31 +187,31 @@ Manifests, workflows and run records are JSON documents. Manifests and workflows
 | `process`, `container` | [drafts/runtime.md](drafts/runtime.md) |
 | `x-...` | the platform that defines it |
 
-*Informative.* There is no kind for agents. A step that runs an agent is a program, a `process` or `container` step, that asks a model.
+*Informative.* There is no kind for agents. A node that runs an agent is a program, a `process` or `container` node, that asks a model.
 
-For `workflow`, `path` names a workflow file relative to the folder of the manifest, and `digest` is that file's digest (section 10.1). Section 10.3 says how a published workflow's manifest is derived.
+For `workflow`, `path` names a workflow file relative to the folder of the node definition, and `digest` is that file's digest (section 10.1). Section 10.3 says how a published workflow's node definition is derived.
 
 - **[manifest.workflow-file]** The file a `workflow` runtime names MUST:
-  - be inside the manifest's folder, exist and be readable
+  - be inside the node definition's folder, exist and be readable
   - be a valid workflow (section 7) that passes checking against the catalog (section 8)
   - have the digest in `digest`
-- **[manifest.workflow-derived]** A `workflow` step's manifest MUST declare the `inputSchema` and `outputSchema` that [publish.as-step] derives from its workflow, compared as JSON with the order of each `required` list ignored. Its `effects` MUST be at least the derived effects, its `secrets` MUST include the derived secrets, and it MUST NOT set `deterministic: true` unless the derived value is true.
-- **[manifest.no-self]** A `workflow` step MUST NOT be able to run itself. Its own name and version MUST NOT appear among the steps in its workflow, or among the steps those can run in turn.
-- **[run.workflow-step]** A runner with the `workflow-step` feature MUST run a `workflow` step as one step:
-  - it waits for all its inputs before any step inside it starts
-  - it fails if a step inside it fails
-  - when a step inside it skips, the outputs that come from that step are missing
+- **[manifest.workflow-derived]** A `workflow` node's definition MUST declare the `inputSchema` and `outputSchema` that [publish.as-node] derives from its workflow, compared as JSON with the order of each `required` list ignored. Its `effects` MUST be at least the derived effects, its `secrets` MUST include the derived secrets, and it MUST NOT set `deterministic: true` unless the derived value is true.
+- **[manifest.no-self]** A `workflow` node MUST NOT be able to run itself. Its own name and version MUST NOT appear among the nodes in its workflow, or among the nodes those can run in turn.
+- **[run.workflow-node]** A runner with the `workflow-node` feature MUST run a `workflow` node as one node:
+  - it waits for all its inputs before any node inside it starts
+  - it fails if a node inside it fails
+  - when a node inside it skips, the outputs that come from that node are missing
 
-### 5.4 When a manifest is invalid
+### 5.4 When a node definition is invalid
 
 - **[manifest.json-schema]** `inputSchema` and `outputSchema` MUST be valid JSON Schemas (2020-12).
 - **[manifest.required-declared]** Every name listed in a schema's top-level `required` MUST be declared in its `properties`.
 - **[manifest.default-fits]** An input's `default` MUST fit that input's schema.
-- **[manifest.examples-fit]** An example's `inputs` and `outputs` MUST fit the manifest's schemas.
+- **[manifest.examples-fit]** An example's `inputs` and `outputs` MUST fit the node definition's schemas.
 - **[manifest.refs]** A schema MUST NOT use `$ref` for anything but `urn:wfspec:file`, and MUST NOT use `$defs`, `definitions`, `$id`, `$anchor`, `$dynamicRef` or `$dynamicAnchor` (section 6.1). A file MUST be declared as the schema of a property or of `items`, at any depth, and not under another keyword such as `additionalProperties` or `anyOf`.
-- **[manifest.invalid]** A checker MUST report a manifest that breaks a rule in section 5 as `invalid_manifest`. It MUST leave the manifest out of the catalog. Annex A.3 says what to do after one is left out.
-- **[manifest.left-out]** A workflow that names a manifest left out of the catalog MUST get `unknown_step`, and the message SHOULD say why the manifest was left out. A manifest whose workflow uses a left-out manifest is left out too (Annex A.3).
-- **[manifest.duplicate]** When two manifests in one catalog have the same name and version, a checker MUST report `duplicate_step` for the later one and check it no further. It keeps the first one it read, whether that one is valid or not. Annex A.3 gives the order in which a checker reads a catalog.
+- **[manifest.invalid]** A checker MUST report a node definition that breaks a rule in section 5 as `invalid_manifest`. It MUST leave the node definition out of the catalog. Annex A.3 says what to do after one is left out.
+- **[manifest.left-out]** A workflow that names a node definition left out of the catalog MUST get `unknown_node`, and the message SHOULD say why the node definition was left out. A node definition whose workflow uses a left-out node definition is left out too (Annex A.3).
+- **[manifest.duplicate]** When two node definitions in one catalog have the same name and version, a checker MUST report `duplicate_node` for the later one and check it no further. It keeps the first one it read, whether that one is valid or not. Annex A.3 gives the order in which a checker reads a catalog.
 
 ### 5.5 Example
 
@@ -239,9 +239,9 @@ runtime:
   container: { image: ghcr.io/acme/fetch-ci-logs:2.1.0, command: [fetch-ci-logs] }
 ```
 
-More examples are in `examples/steps/`:
-- `open-issue.yaml`: a step that writes
-- `triage-logs.yaml`: a container step whose program asks a model
+More examples are in `examples/nodes/`:
+- `open-issue.yaml`: a node that writes
+- `triage-logs.yaml`: a container node whose program asks a model
 
 ## 6. Values and types
 
@@ -254,7 +254,7 @@ More examples are in `examples/steps/`:
 
 The only reference a schema may use is `{"$ref": "urn:wfspec:file"}`. See [manifest.refs], and [workflow.input-schema] for a workflow's own `inputSchema`.
 
-*Informative.* Whether a JSON Schema validator enforces `format` depends on which libraries are installed, so treating it as an annotation means every checker and runner accepts the same values. A step that needs, say, a valid URI checks it itself. Other references are left for a later version, so that a schema can always be checked on its own.
+*Informative.* Whether a JSON Schema validator enforces `format` depends on which libraries are installed, so treating it as an annotation means every checker and runner accepts the same values. A node that needs, say, a valid URI checks it itself. Other references are left for a later version, so that a schema can always be checked on its own.
 
 ### 6.2 Files
 
@@ -270,11 +270,11 @@ Files never travel inline. A file value is:
 
 ### 6.3 When a value fits an input
 
-When a reference connects an output, or a workflow input, to a step's input, the checker compares the two schemas:
+When a reference connects an output, or a workflow input, to a node's input, the checker compares the two schemas:
 - **[types.fits]** A checker MUST compare the source's schema with the input's schema as Annex A.1 says.
 - **[types.fits-error]** A checker MUST report `type_mismatch` where [types.fits] gives an error: the source can produce a value of the wrong shape, or values the input provably doesn't allow.
-- **[types.fits-warning]** A checker MAY report `type_unchecked`, a warning, where [types.fits] gives only warnings: the shapes fit, but the source's schema can't prove that its values meet the input's limits, such as a range, a pattern or a list of allowed values. The value is then checked when the step runs ([run.input-check]).
-- **[types.maybe-missing]** A value that may be missing MUST NOT feed a required input that has no default; a checker reports `type_mismatch`. A value may be missing when it is an output its step doesn't list as required, or an optional workflow input without a default. An output or workflow input whose schema is `false` never has a value, so it counts as missing too.
+- **[types.fits-warning]** A checker MAY report `type_unchecked`, a warning, where [types.fits] gives only warnings: the shapes fit, but the source's schema can't prove that its values meet the input's limits, such as a range, a pattern or a list of allowed values. The value is then checked when the node runs ([run.input-check]).
+- **[types.maybe-missing]** A value that may be missing MUST NOT feed a required input that has no default; a checker reports `type_mismatch`. A value may be missing when it is an output its node doesn't list as required, or an optional workflow input without a default. An output or workflow input whose schema is `false` never has a value, so it counts as missing too.
 
 ## 7. Workflow file
 
@@ -284,17 +284,17 @@ When a reference connects an output, or a workflow input, to a step's input, the
 
 | Field | Required | Meaning |
 |---|---|---|
-| `name`, `version` | to publish | as for steps |
-| `title`, `description` | no | as for steps |
+| `name`, `version` | to publish | as for nodes |
+| `title`, `description` | no | as for nodes |
 | `inputSchema` | no | the workflow's own inputs, which a form, an API call or a parent workflow fills in |
 | `outputs` | no | output name to reference |
-| `steps` | yes | step id to `{uses, with}` |
+| `nodes` | yes | node id to `{uses, with}` |
 | `subgraphs` | no | subgraph name to workflow (section 7.5) |
 
-- **[workflow.schema]** A workflow MUST conform to `schemas/workflow.schema.json`. A step id matches `^[a-z][a-z0-9_-]*$`. `uses` names an exact version, such as `acme/fetch-ci-logs@1.2.0`. Ranges such as `1.x` aren't allowed, so every runner runs the same step code for the same file. `uses` may instead name a subgraph in the file (section 7.5).
-- **[workflow.input-schema]** A workflow's `inputSchema` MUST follow [manifest.json-schema], [manifest.refs] and [manifest.required-declared], as a manifest's schemas do.
+- **[workflow.schema]** A workflow MUST conform to `schemas/workflow.schema.json`. A node id matches `^[a-z][a-z0-9_-]*$`. `uses` names an exact version, such as `acme/fetch-ci-logs@1.2.0`. Ranges such as `1.x` aren't allowed, so every runner runs the same node code for the same file. `uses` may instead name a subgraph in the file (section 7.5).
+- **[workflow.input-schema]** A workflow's `inputSchema` MUST follow [manifest.json-schema], [manifest.refs] and [manifest.required-declared], as a node definition's schemas do.
 - **[workflow.input-default]** The `default` of each workflow input MUST fit that input's schema.
-- **[workflow.extensions]** Fields whose names start with `x-`, at the top level or in a step entry, are reserved for platforms. A checker MUST ignore them.
+- **[workflow.extensions]** Fields whose names start with `x-`, at the top level or in a node entry, are reserved for platforms. A checker MUST ignore them.
 
 ### 7.2 Values in `with`
 
@@ -303,11 +303,12 @@ Each input in `with` takes one of three forms:
 | Form | Example | Means |
 |---|---|---|
 | literal | `style: short` | this value |
-| reference | `logs: { from: steps.logs.outputs.logs }` | another step's output, or a workflow input |
+| reference | `logs: { from: nodes.logs.outputs.logs }` | another node's output, or a workflow input |
 | wrapped literal | `extra: { literal: { from: x } }` | this value, for the rare literal shaped like a reference |
 
-- **[workflow.reference-form]** An object whose only key is `from` MUST be read as a reference, whatever its value, in `with` and in `outputs`. A reference is `inputs.<name>` or `steps.<id>.outputs.<name>`, and it passes the whole value.
+- **[workflow.reference-form]** An object whose only key is `from` MUST be read as a reference, whatever its value, in `with` and in `outputs`. A reference is `inputs.<name>` or `nodes.<id>.outputs.<name>`, and it passes the whole value.
 - **[workflow.literal-form]** An object whose only key is `literal` MUST be read as a wrapped literal, and its value used as it is.
+- **[workflow.extra-inputs]** When a node's `inputSchema` has an `additionalProperties` other than `false`, `with` MAY name inputs the node doesn't declare, with names that match [types.json-schema]. Each one's schema is `additionalProperties`.
 
 Picking a field out of an output isn't in this version ([proposals.md](proposals.md)).
 
@@ -327,21 +328,21 @@ inputSchema:
     style: { type: string, enum: [short, long], default: short }
   required: [repo, run_id]
 outputs:
-  report: { from: steps.triage.outputs.report }
-  issue: { from: steps.file.outputs.url }
-steps:
+  report: { from: nodes.triage.outputs.report }
+  issue: { from: nodes.file.outputs.url }
+nodes:
   logs:
     uses: acme/fetch-ci-logs@2.1.0
     with: { repo: { from: inputs.repo }, run_id: { from: inputs.run_id } }
   triage:
     uses: acme/triage-logs@0.4.1
-    with: { logs: { from: steps.logs.outputs.logs }, style: { from: inputs.style } }
+    with: { logs: { from: nodes.logs.outputs.logs }, style: { from: inputs.style } }
   file:
     uses: acme/open-issue@1.0.3
     with:
       repo: { from: inputs.repo }
-      title: { from: steps.triage.outputs.title }
-      body: { from: steps.triage.outputs.report }
+      title: { from: nodes.triage.outputs.title }
+      body: { from: nodes.triage.outputs.report }
       labels: [ci-failure]
 ```
 
@@ -350,17 +351,17 @@ steps:
 *This section is informative.*
 
 A workflow has no conditions, loops or expressions, so it can be checked completely before it runs and every runner reads it the same way. This follows the [Rule of Least Power](https://www.w3.org/2001/tag/doc/leastPower.html). Where one is needed:
-- **A fixed rule** goes in a small step that computes it.
-- **A judgment** goes in a step that asks a model, with a typed output, such as `category: { enum: [test, build, infrastructure, flaky] }`.
-- **"Only if there's something to do"** is a step with `maySkip`. When it skips, the steps after it are skipped too (section 9.4).
-- **A sequence that varies from run to run** goes inside one step, such as a program that runs an agent.
+- **A fixed rule** goes in a small node that computes it.
+- **A judgment** goes in a node that asks a model, with a typed output, such as `category: { enum: [test, build, infrastructure, flaky] }`.
+- **"Only if there's something to do"** is a node with `maySkip`. When it skips, the nodes after it are skipped too (section 9.4).
+- **A sequence that varies from run to run** goes inside one node, such as a program that runs an agent.
 
 ### 7.5 Subgraphs
 
-A workflow file can define its own subgraphs under `subgraphs`. A step uses one with `uses: subgraphs.<name>`.
+A workflow file can define its own subgraphs under `subgraphs`. A node uses one with `uses: subgraphs.<name>`.
 
-- **[workflow.subgraphs]** Each entry of `subgraphs` MUST be a workflow without `name`, `version` or `subgraphs` of its own. A checker checks each one as any workflow (section 8), used or not, with its problems' paths inside it. Its steps may use the file's other subgraphs.
-- **[workflow.subgraph-use]** `uses: subgraphs.<name>` uses the file's subgraph of that name. That step is a `workflow` step: its manifest, apart from `runtime`, is derived from the subgraph as [publish.as-step] derives one, and it runs by [run.workflow-step]. A checker MUST report a name the file doesn't have as `unknown_step`, and a subgraph that uses itself, directly or through other subgraphs, as `cycle`.
+- **[workflow.subgraphs]** Each entry of `subgraphs` MUST be a workflow without `name`, `version` or `subgraphs` of its own. A checker checks each one as any workflow (section 8), used or not, with its problems' paths inside it. Its nodes may use the file's other subgraphs.
+- **[workflow.subgraph-use]** `uses: subgraphs.<name>` uses the file's subgraph of that name. That node is a `workflow` node: its node definition, apart from `runtime`, is derived from the subgraph as [publish.as-node] derives one, and it runs by [run.workflow-node]. A checker MUST report a name the file doesn't have as `unknown_node`, and a subgraph that uses itself, directly or through other subgraphs, as `cycle`.
 
 *Informative.* A subgraph defined in a file is pinned with that file. To let other workflows use one, publish it (section 10.3).
 
@@ -378,24 +379,24 @@ A workflow file can define its own subgraphs under `subgraphs`. A step uses one 
 |---|---|---|
 | **[check.invalid-workflow]** | `invalid_workflow` | the workflow breaks [workflow.schema] or [workflow.input-schema] |
 | **[check.invalid-value]** | `invalid_value` | a literal in `with`, or a workflow input's default, doesn't fit its input or its media type ([types.media-type]) |
-| **[check.unknown-step]** | `unknown_step` | `uses` isn't in the catalog, or names a subgraph the file doesn't have; the message SHOULD list the versions it has, or why the manifest was left out. A platform that knows why a version isn't in its catalog, such as a source the caller may not use, MAY report a code of its own instead ([check.platform-codes]) |
-| **[check.unknown-input]** | `unknown_input` | `with` names an input the step doesn't have; the message SHOULD suggest a close name |
+| **[check.unknown-node]** | `unknown_node` | `uses` isn't in the catalog, or names a subgraph the file doesn't have; the message SHOULD list the versions it has, or why the node definition was left out. A platform that knows why a version isn't in its catalog, such as a source the caller may not use, MAY report a code of its own instead ([check.platform-codes]) |
+| **[check.unknown-input]** | `unknown_input` | `with` names an input the node doesn't have ([workflow.extra-inputs]); the message SHOULD suggest a close name |
 | **[check.missing-input]** | `missing_input` | a required input has no value and no default |
-| **[check.bad-reference]** | `bad_reference` | a reference isn't `inputs.<name>` or `steps.<id>.outputs.<name>` |
-| **[check.unknown-reference]** | `unknown_reference` | a reference names a missing input, step or output |
+| **[check.bad-reference]** | `bad_reference` | a reference isn't `inputs.<name>` or `nodes.<id>.outputs.<name>` |
+| **[check.unknown-reference]** | `unknown_reference` | a reference names a missing input, node or output |
 | **[check.type-mismatch]** | `type_mismatch` | [types.fits-error] or [types.maybe-missing] |
 | **[check.type-unchecked]** | `type_unchecked`, a warning, optional | [types.fits-warning] |
 | **[check.outputs-resolve]** | `bad_reference` or `unknown_reference` | a workflow output doesn't resolve the way a reference must |
 | **[check.cycle]** | `cycle` | references form a loop, or a subgraph uses itself ([workflow.subgraph-use]) |
-| **[check.no-outputs]** | `no_outputs` | the workflow has no outputs and no step that writes, and every step is known |
-| **[check.effects-not-allowed]** | `effects_not_allowed` | a step's effects are above the policy's `maxEffects` |
-| **[check.secret-not-granted]** | `secret_not_granted` | a step needs a secret the policy doesn't grant |
-| **[check.step-never-runs]** | `step_never_runs`, a warning it SHOULD report | a step isn't needed (section 9.2) |
+| **[check.no-outputs]** | `no_outputs` | the workflow has no outputs and no node that writes, and every node is known |
+| **[check.effects-not-allowed]** | `effects_not_allowed` | a node's effects are above the policy's `maxEffects` |
+| **[check.secret-not-granted]** | `secret_not_granted` | a node needs a secret the policy doesn't grant |
+| **[check.node-never-runs]** | `node_never_runs`, a warning it SHOULD report | a node isn't needed (section 9.2) |
 | **[check.unused-input]** | `unused_input`, a warning, optional | nothing uses a workflow input |
 
 ### 8.2 Codes
 
-Section 8.1 gives the code for each problem in a workflow. Three more codes come from reading documents and catalogs: `parse_error` ([doc.parse-error]), `invalid_manifest` ([manifest.invalid]) and `duplicate_step` ([manifest.duplicate]). `type_unchecked`, `step_never_runs` and `unused_input` are warnings, and every other code is an error.
+Section 8.1 gives the code for each problem in a workflow. Three more codes come from reading documents and catalogs: `parse_error` ([doc.parse-error]), `invalid_manifest` ([manifest.invalid]) and `duplicate_node` ([manifest.duplicate]). `type_unchecked`, `node_never_runs` and `unused_input` are warnings, and every other code is an error.
 
 - **[check.codes-stable]** A code MUST keep its meaning in every later version of this specification, and new checks MUST get new codes. Messages are for people and MAY change.
 - **[check.platform-codes]** A checker MAY report problems this specification doesn't define, such as a platform's own rules. Each MUST have a code that starts with `x-`. No code of this specification starts that way, so the two can't collide.
@@ -408,14 +409,14 @@ Section 8.1 gives the code for each problem in a workflow. Three more codes come
 {
   "ok": false,
   "errors": [
-    { "code": "unknown_input", "path": "/steps/take/with/txt", "step": "take", "input": "txt",
+    { "code": "unknown_input", "path": "/nodes/take/with/txt", "node": "take", "input": "txt",
       "message": "test/take-values@1.0.0 has no input 'txt'; did you mean 'text'?" }
   ],
   "warnings": []
 }
 ```
 
-- **[check.output]** A checker's result MUST have `ok`, `errors` and `warnings`. Each problem MUST have a `code`, a `path`, a JSON Pointer [[RFC6901](https://www.rfc-editor.org/rfc/rfc6901)] into the workflow file, and a `message` for people. A problem MAY also have `step` and `input`. `ok` is true when there are no errors; warnings don't block a run.
+- **[check.output]** A checker's result MUST have `ok`, `errors` and `warnings`. Each problem MUST have a `code`, a `path`, a JSON Pointer [[RFC6901](https://www.rfc-editor.org/rfc/rfc6901)] into the workflow file, and a `message` for people. A problem MAY also have `node`, the node's id, and `input`. `ok` is true when there are no errors; warnings don't block a run.
 
 ### 8.4 Caller policy
 
@@ -426,7 +427,7 @@ maxEffects: reads   # none | reads | writes
 secrets: []         # the secrets this caller may use; leave the key out to skip this check
 ```
 
-- **[check.policy]** A policy MUST fit `schemas/policy.schema.json`. A missing `maxEffects` means no limit, and missing `secrets` means secrets aren't checked. Given a policy, a checker MUST apply it to every step, needed or not ([check.effects-not-allowed], [check.secret-not-granted]). An agent then finds out before a run that it can't use a step.
+- **[check.policy]** A policy MUST fit `schemas/policy.schema.json`. A missing `maxEffects` means no limit, and missing `secrets` means secrets aren't checked. Given a policy, a checker MUST apply it to every node, needed or not ([check.effects-not-allowed], [check.secret-not-granted]). An agent then finds out before a run that it can't use a node.
 
 The platform decides each caller's policy. It MAY add fields of its own to a policy, with names that start with `x-`.
 
@@ -438,48 +439,48 @@ The platform decides each caller's policy. It MAY add fields of its own to a pol
 
 - **[run.check-first]** A runner MUST check a workflow under the caller's policy before running it, and MUST NOT start a run that has errors. It then fills in the defaults of the run's inputs. It MUST NOT start the run when the input values don't fit the workflow's `inputSchema` or their media types ([types.media-type]). A run that never starts gets the error code `check_failed` or `invalid_input` in its record.
 
-### 9.2 Which steps run
+### 9.2 Which nodes run
 
 ```text
-roots  := steps that workflow outputs reference, plus every step whose effects are writes
-needed := roots, plus every step they depend on through references, transitively
+roots  := nodes that workflow outputs reference, plus every node whose effects are writes
+needed := roots, plus every node they depend on through references, transitively
 ```
 
-- **[run.needed]** A runner MUST run the needed steps and no others. The checker warns about the others ([check.step-never-runs]).
+- **[run.needed]** A runner MUST run the needed nodes and no others. The checker warns about the others ([check.node-never-runs]).
 
 ### 9.3 Order, values and checks
 
-- **[run.order]** A needed step MUST NOT start before every step it references has finished.
-- **[run.missing-value]** When a referenced value is missing, the input it feeds MUST be left unset, so the input's default applies. A value is missing when it is an optional output its step didn't produce, or an optional workflow input nobody gave. If the input has no default, the step runs without it; section 6.3 allows this only for optional inputs.
-- **[run.input-check]** Before a step starts, a runner MUST fill in defaults and check the input values against the step's `inputSchema` and their media types ([types.media-type]). Values that don't fit fail the step with `invalid_input`.
-- **[run.output-check]** A runner MUST check a step's outputs against its `outputSchema`. Outputs that don't fit fail the step with `invalid_output`.
+- **[run.order]** A needed node MUST NOT start before every node it references has finished.
+- **[run.missing-value]** When a referenced value is missing, the input it feeds MUST be left unset, so the input's default applies. A value is missing when it is an optional output its node didn't produce, or an optional workflow input nobody gave. If the input has no default, the node runs without it; section 6.3 allows this only for optional inputs.
+- **[run.input-check]** Before a node starts, a runner MUST fill in defaults and check the input values against the node's `inputSchema` and their media types ([types.media-type]). Values that don't fit fail the node with `invalid_input`.
+- **[run.output-check]** A runner MUST check a node's outputs against its `outputSchema`. Outputs that don't fit fail the node with `invalid_output`.
 
 ### 9.4 Failure and skipping
 
-- **[run.failure]** When a step fails, every step that depends on it MUST be marked `skipped`. Steps that don't depend on it still finish. The run's status is `failed`, its error has the code of the first step that failed, in run order, and finished outputs stay in the record.
-- **[run.skip]** A step whose manifest has `maySkip` MAY finish with a reason instead of outputs, when it has nothing to do. The step and every step that depends on it are then marked `skipped`, with the reason. The run still succeeds, and workflow outputs that depend on a skipped step are left out of the run's outputs.
-- **[run.error-codes]** A runner MUST record why a step failed with one of these codes: `invalid_input` and `invalid_output` (section 9.3), `pinned_mismatch` ([run.pinned]), `timeout`, or `failed` when the step itself reported failure. When a step fails, or a run doesn't start, for a reason this specification doesn't define, such as a quota, the runner MUST use a code of its own that starts with `x-`.
+- **[run.failure]** When a node fails, every node that depends on it MUST be marked `skipped`. Nodes that don't depend on it still finish. The run's status is `failed`, its error has the code of the first node that failed, in run order, and finished outputs stay in the record.
+- **[run.skip]** A node whose node definition has `maySkip` MAY finish with a reason instead of outputs, when it has nothing to do. The node and every node that depends on it are then marked `skipped`, with the reason. The run still succeeds, and workflow outputs that depend on a skipped node are left out of the run's outputs.
+- **[run.error-codes]** A runner MUST record why a node failed with one of these codes: `invalid_input` and `invalid_output` (section 9.3), `pinned_mismatch` ([run.pinned]), `timeout`, or `failed` when the node itself reported failure. When a node fails, or a run doesn't start, for a reason this specification doesn't define, such as a quota, the runner MUST use a code of its own that starts with `x-`.
 
-How a step says it skips or fails depends on its runtime kind ([drafts/runtime.md](drafts/runtime.md)).
+How a node says it skips or fails depends on its runtime kind ([drafts/runtime.md](drafts/runtime.md)).
 
 ### 9.5 Pinned content
 
-- **[run.pinned]** Before a step runs, a runner MUST check every content digest its manifest holds against the content it is about to use, including a `workflow` step's file. When one differs, it MUST fail the step with `pinned_mismatch`. A path that names that content MUST stay inside the manifest's folder.
+- **[run.pinned]** Before a node runs, a runner MUST check every content digest its node definition holds against the content it is about to use, including a `workflow` node's file. When one differs, it MUST fail the node with `pinned_mismatch`. A path that names that content MUST stay inside the node definition's folder.
 
 ### 9.6 Secrets
 
-- **[run.secrets-named]** A runner MUST give a step only the secrets its manifest names.
+- **[run.secrets-named]** A runner MUST give a node only the secrets its node definition names.
 - **[run.secrets-hidden]** A runner MUST NOT write secret values into run records, logs or anything else it stores.
 
 ### 9.7 Effects and policy
 
-- **[run.effects]** A runner MUST NOT let a step act beyond its declared effects or the caller's policy. How it enforces this is its choice. It can, for example, deny network access to a `none` step, or ask for approval before a `writes` step when the platform requires it.
-- **[run.writes-once]** A runner MUST NOT run a step that writes a second time in one run unless the run or its caller asks for it, for example by using it twice in the workflow or by choosing to retry it. So it doesn't retry such a step on its own, and doesn't reuse an earlier run's outputs in place of running it. It may reuse or retry other steps as it likes; `deterministic` says when reusing outputs for the same inputs is safe.
+- **[run.effects]** A runner MUST NOT let a node act beyond its declared effects or the caller's policy. How it enforces this is its choice. It can, for example, deny network access to a `none` node, or ask for approval before a `writes` node when the platform requires it.
+- **[run.writes-once]** A runner MUST NOT run a node that writes a second time in one run unless the run or its caller asks for it, for example by using it twice in the workflow or by choosing to retry it. So it doesn't retry such a node on its own, and doesn't reuse an earlier run's outputs in place of running it. It may reuse or retry other nodes as it likes; `deterministic` says when reusing outputs for the same inputs is safe.
 
 ### 9.8 Run record
 
-- **[run.record]** A runner with the `run-record` feature MUST write a run record that fits `schemas/run.schema.json`. Any runner reports each run's and step's status, error and outputs.
-- **[run.extensions]** Fields whose names start with `x-` are reserved for platforms, in the run record and in the record of each step. A program that reads run records MUST ignore the ones it doesn't know.
+- **[run.record]** A runner with the `run-record` feature MUST write a run record that fits `schemas/run.schema.json`. Any runner reports each run's and node's status, error and outputs.
+- **[run.extensions]** Fields whose names start with `x-` are reserved for platforms, in the run record and in the record of each node. A program that reads run records MUST ignore the ones it doesn't know.
 
 A run record holds:
 - the workflow's digest
@@ -487,7 +488,7 @@ A run record holds:
 - the caller, and timestamps
 - an OpenTelemetry trace id, so logs and traces can be found
 - for a run that failed or never started, an `error` with a message and a code
-- for each step: its version and digest, inputs, outputs and error
+- for each node, under `nodes`: its version and digest, inputs, outputs and error
 
 Examples are in `examples/runs/`.
 
@@ -505,35 +506,35 @@ Examples are in `examples/runs/`.
 
 - **[publish.immutable]** A publisher MUST refuse to publish different content under a name and version it already has. Pinned workflows depend on this.
 
-### 10.3 A workflow is a step
+### 10.3 A workflow is a node
 
-- **[publish.as-step]** A published workflow MUST get a manifest derived from its contents as follows:
+- **[publish.as-node]** A published workflow MUST get a node definition derived from its contents as follows:
 
 | Field | Derived from |
 |---|---|
 | `inputSchema` | the workflow's `inputSchema`, or `{"type": "object", "properties": {}}` when it has none |
 | `outputSchema` | an object with each output's source schema, and a `required` list, described below |
-| `effects` | the highest effects among the needed steps |
-| `deterministic` | true only if every needed step is |
-| `secrets` | every secret the needed steps name |
+| `effects` | the highest effects among the needed nodes |
+| `deterministic` | true only if every needed node is |
+| `secrets` | every secret the needed nodes name |
 | `runtime` | `{ workflow: { path, digest } }`, with the workflow file's digest |
 
-The derived `outputSchema` always has `required`, even when it's empty. It lists each output whose source can't be missing ([types.maybe-missing]), unless the source's step, or a step that step depends on, has `maySkip`.
+The derived `outputSchema` always has `required`, even when it's empty. It lists each output whose source can't be missing ([types.maybe-missing]), unless the source's node, or a node that node depends on, has `maySkip`.
 
-Other workflows can then use the workflow like any step.
+Other workflows can then use the workflow like any node.
 
 ### 10.4 Versions
 
 `uses` always names an exact version.
 
-A version follows Semantic Versioning: a change that can break a workflow using the step bumps the major number.
+A version follows Semantic Versioning: a change that can break a workflow using the node bumps the major number.
 
 ## 11. Security considerations
 
 *This section is informative.*
 
-- **Steps are other people's code.** `effects` and `secrets` are claims made by a manifest's author. A platform enforces them ([run.effects], [run.secrets-named]), typically by running each step in its own container or virtual machine. A runner on a person's own computer can't isolate as well, because a program runs as that person. Run only steps you trust on your own computer.
-- **Secrets** reach only the steps that name them, and never records or logs ([run.secrets-named], [run.secrets-hidden]). A runner can hide only the values it recognizes: a step given a secret can still pass it on in another form, such as encoded, so give secrets only to steps you trust. A workflow step's secrets include those of its workflow ([manifest.workflow-derived]), so the manifest shows every secret the step can reach.
+- **Nodes are other people's code.** `effects` and `secrets` are claims made by a node definition's author. A platform enforces them ([run.effects], [run.secrets-named]), typically by running each node in its own container or virtual machine. A runner on a person's own computer can't isolate as well, because a program runs as that person. Run only nodes you trust on your own computer.
+- **Secrets** reach only the nodes that name them, and never records or logs ([run.secrets-named], [run.secrets-hidden]). A runner can hide only the values it recognizes: a node given a secret can still pass it on in another form, such as encoded, so give secrets only to nodes you trust. A workflow node's secrets include those of its workflow ([manifest.workflow-derived]), so the node definition shows every secret the node can reach.
 - **Reused outputs can cross callers.** A runner that reuses outputs computed for one caller can serve them to another with the same inputs. A platform should decide how far that goes, because outputs can contain private data.
 - **YAML aliases can expand without limit**, an attack known as the "billion laughs". Readers should limit document size and alias expansion.
 - **Pinning protects shared workflows.** Versions that never change ([publish.immutable]) and pinned content ([run.pinned]) stop a shared workflow from silently running different code.
@@ -544,7 +545,7 @@ A version follows Semantic Versioning: a change that can break a workflow using 
 
 | Idea | From |
 |---|---|
-| step descriptions served as data; literals and links; check before running; run only what outputs need; cache by inputs; graphs used as steps; subgraphs defined in the workflow file | ComfyUI |
+| node descriptions served as data; literals and links; check before running; run only what outputs need; cache by inputs; graphs used as nodes; subgraphs defined in the workflow file | ComfyUI |
 | `uses: owner/name@version` and `with` | GitHub Actions |
 | tool interface and effect hints | MCP |
 | versioned, typed components; a determinism flag for reuse | Azure ML pipelines |
@@ -637,22 +638,22 @@ An input gets one problem for all its findings, together with [types.maybe-missi
 
 ### A.2 Schemas
 
-These apply to a manifest's schemas and to a workflow's `inputSchema`:
+These apply to a node definition's schemas and to a workflow's `inputSchema`:
 - **Regular expressions** ([manifest.json-schema]). A schema is invalid when a regular expression in it doesn't compile. Which dialect of regular expressions a checker uses is its own choice ([proposals.md](proposals.md), P21).
 - **References** ([manifest.refs]). The values of `default`, `const`, `enum`, `examples` and `x-` keywords are data, and the keys of `properties`, `patternProperties` and `dependentSchemas` are names. Neither is checked for references.
 
-### A.3 Manifests
+### A.3 Node definitions
 
-**Reading a catalog** ([manifest.duplicate]). A catalog's manifests are the files in its folders whose names end in `.yaml`, `.yml` or `.json`. A checker reads a catalog's folders in the order given, and each folder's files in the order of their names, compared by Unicode code point.
+**Reading a catalog** ([manifest.duplicate]). A catalog's node definitions are the files in its folders whose names end in `.yaml`, `.yml` or `.json`. A checker reads a catalog's folders in the order given, and each folder's files in the order of their names, compared by Unicode code point.
 
-**After a manifest is left out** ([manifest.left-out]). Leaving a manifest out can break another manifest whose workflow uses it. A checker MUST then apply the rules that need the catalog again to the remaining manifests, one at a time in reading order, and leave out each one that fails. It repeats this until no more manifests are left out.
+**After a node definition is left out** ([manifest.left-out]). Leaving a node definition out can break another node definition whose workflow uses it. A checker MUST then apply the rules that need the catalog again to the remaining node definitions, one at a time in reading order, and leave out each one that fails. It repeats this until no more node definitions are left out.
 
 ### A.4 Workflows
 
 **References:**
-- An object whose only key is `from` is a reference even under a step that isn't in the catalog, and for an input the step doesn't have ([workflow.reference-form]).
-- A reference is a `bad_reference` when its `from` isn't text, or when a step id or a name in it doesn't match its pattern ([check.bad-reference], [workflow.schema], [types.json-schema]).
-- A step whose `uses` isn't in the catalog counts as a root (section 9.2) when a checker decides which steps never run ([check.step-never-runs]).
+- An object whose only key is `from` is a reference even under a node that isn't in the catalog, and for an input the node doesn't have ([workflow.reference-form]).
+- A reference is a `bad_reference` when its `from` isn't text, or when a node id or a name in it doesn't match its pattern ([check.bad-reference], [workflow.schema], [types.json-schema]).
+- A node whose `uses` isn't in the catalog counts as a root (section 9.2) when a checker decides which nodes never run ([check.node-never-runs]).
 
 *Informative.* An order a checker can follow:
 
@@ -662,13 +663,13 @@ check(W, catalog, policy):
   W.inputSchema invalid, uses a reference other than a file,
     or lists required names it doesn't declare       -> invalid_workflow
   a workflow input's default doesn't fit              -> invalid_value
-  for each step s:
-    s.uses not in the catalog                         -> unknown_step
+  for each node s:
+    s.uses not in the catalog                         -> unknown_node
     for each name, value in s.with:
       name not an input of s.uses                     -> unknown_input
       value is a reference:
-        not inputs.<n> or steps.<id>.outputs.<n>      -> bad_reference
-        names a missing input, step or output         -> unknown_reference
+        not inputs.<n> or nodes.<id>.outputs.<n>      -> bad_reference
+        names a missing input, node or output         -> unknown_reference
         source may be missing, input is required      -> type_mismatch
         fits(source schema, input schema) has errors  -> type_mismatch
                                        only warnings  -> warning type_unchecked
@@ -678,7 +679,7 @@ check(W, catalog, policy):
     s needs a secret not in policy.secrets            -> secret_not_granted
   each workflow output resolves like a reference      -> bad_reference, unknown_reference
   references form a loop                              -> cycle
-  no outputs, no step that writes, all steps known    -> no_outputs (stop here)
-  a step that isn't needed (section 9.2)              -> warning step_never_runs
+  no outputs, no node that writes, all nodes known    -> no_outputs (stop here)
+  a node that isn't needed (section 9.2)              -> warning node_never_runs
   a workflow input nothing uses                       -> warning unused_input
 ```

@@ -5,4 +5,4 @@ inputSchema: { type: object, properties: { file: { $ref: urn:wfspec:file, x-medi
 outputSchema: { type: object, properties: { text: { type: string } }, required: [text] }
 effects: none
 deterministic: true
-runtime: { process: { command: [python3, programs/step.py, read-file] } }
+runtime: { process: { command: [python3, programs/node.py, read-file] } }

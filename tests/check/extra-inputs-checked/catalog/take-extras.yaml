@@ -1,0 +1,17 @@
+name: test/take-extras
+version: 1.0.0
+description: Take a text, and any other texts the workflow names, for checker tests.
+inputSchema:
+  type: object
+  properties:
+    text: { type: string }
+  required: [text]
+  additionalProperties: { type: string }
+outputSchema:
+  type: object
+  properties:
+    done: { type: boolean }
+  required: [done]
+effects: none
+deterministic: true
+runtime: { container: { image: example.test/take-extras:1.0.0 } }

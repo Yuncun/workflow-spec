@@ -1,4 +1,4 @@
-"""Publishing helpers: digests and the manifest a workflow gets when it is published as a step
+"""Publishing helpers: digests and the manifest a workflow gets when it is published as a node
 (SPEC.md, section 10)."""
 
 from __future__ import annotations
@@ -19,9 +19,9 @@ def pinned_workflow(path: Path, pinned: str) -> dict | None:
     return doc if digest(doc) == pinned else None
 
 
-def as_step(workflow: dict, catalog: Catalog, path: str) -> dict:
+def as_node(workflow: dict, catalog: Catalog, path: str) -> dict:
     """The manifest a checked workflow gets when it is published, so other workflows can use it
-    (SPEC.md, [publish.as-step]).
+    (SPEC.md, [publish.as-node]).
 
     `path` is where the workflow file will sit, relative to the folder of the manifest."""
     result = check(workflow, catalog)
@@ -43,16 +43,16 @@ def as_step(workflow: dict, catalog: Catalog, path: str) -> dict:
 
 
 def _derived(workflow: dict, result) -> dict:
-    """The interface and behaviour a checked workflow has as a step (SPEC.md, [publish.as-step])."""
+    """The interface and behaviour a checked workflow has as a node (SPEC.md, [publish.as-node])."""
     manifests = {sid: result.manifests[sid] for sid in result.needed}
 
     def always_present(source) -> bool:
         # A value is always there when its source always gives it and nothing upstream can skip.
         if source.optional:
             return False
-        if source.step is None:
+        if source.node is None:
             return True
-        return not any(manifests[s].get("maySkip", False) for s in closure({source.step}, result.deps))
+        return not any(manifests[s].get("maySkip", False) for s in closure({source.node}, result.deps))
 
     return {
         "inputSchema": workflow.get("inputSchema", {"type": "object", "properties": {}}),
@@ -95,7 +95,7 @@ def _required_sorted(node):
 
 
 def self_reach_issues(ref: str, manifest: dict, catalog: Catalog, file: str | None) -> list[Issue]:
-    """A workflow step may not be able to run itself through the workflow it runs (SPEC.md, [manifest.no-self])."""
+    """A workflow node may not be able to run itself through the workflow it runs (SPEC.md, [manifest.no-self])."""
     runtime = manifest["runtime"].get("workflow")
     if not runtime or file is None:
         return []
@@ -106,17 +106,17 @@ def self_reach_issues(ref: str, manifest: dict, catalog: Catalog, file: str | No
 
 
 def _uses(workflow: dict) -> list[str]:
-    """The published steps a workflow file names, in its steps and in its subgraphs' (SPEC.md, section 7.5)."""
+    """The published nodes a workflow file names, in its nodes and in its subgraphs' (SPEC.md, section 7.5)."""
     graphs = [workflow, *workflow.get("subgraphs", {}).values()]
-    return [s["uses"] for g in graphs for s in g.get("steps", {}).values() if not s["uses"].startswith(SUBGRAPH)]
+    return [s["uses"] for g in graphs for s in g.get("nodes", {}).values() if not s["uses"].startswith(SUBGRAPH)]
 
 
 def _reachable(start: str, catalog: Catalog) -> set[str]:
-    """Every step version `start` can run, through workflow steps, not counting itself."""
+    """Every node version `start` can run, through workflow nodes, not counting itself."""
     seen: set[str] = set()
     stack = [start]
     while stack:
-        manifest = catalog.steps.get(stack.pop())
+        manifest = catalog.nodes.get(stack.pop())
         if manifest is None:
             continue
         nexts = []
@@ -134,11 +134,11 @@ def _reachable(start: str, catalog: Catalog) -> set[str]:
     return seen
 
 
-def workflow_step_issues(manifest: dict, catalog: Catalog, file: str | None) -> list[Issue]:
-    """A workflow step's manifest may not claim less than its workflow does (SPEC.md, [manifest.workflow-derived]).
+def workflow_node_issues(manifest: dict, catalog: Catalog, file: str | None) -> list[Issue]:
+    """A workflow node's manifest may not claim less than its workflow does (SPEC.md, [manifest.workflow-derived]).
 
     The workflow must pass checking against the catalog, and the manifest must declare the interface
-    [publish.as-step] derives, at least its effects and secrets, and no determinism it doesn't have."""
+    [publish.as-node] derives, at least its effects and secrets, and no determinism it doesn't have."""
     runtime = manifest["runtime"].get("workflow")
     if not runtime or file is None:
         return []
@@ -146,16 +146,16 @@ def workflow_step_issues(manifest: dict, catalog: Catalog, file: str | None) -> 
     result = check(inner, catalog)
     if not result.ok:
         codes = ", ".join(sorted({e.code for e in result.errors}))
-        return [Issue("invalid_manifest", pointer("runtime", "workflow", "path"), f"the workflow inside this step fails checking ({codes})", file=file)]
+        return [Issue("invalid_manifest", pointer("runtime", "workflow", "path"), f"the workflow inside this node fails checking ({codes})", file=file)]
     derived, issues = _derived(inner, result), []
     for key in ("inputSchema", "outputSchema"):
         if _meaning(manifest[key]) != _meaning(derived[key]):
-            issues.append(Issue("invalid_manifest", pointer(key), f"{key} isn't the one the workflow derives; see wfspec as-step", file=file))
+            issues.append(Issue("invalid_manifest", pointer(key), f"{key} isn't the one the workflow derives; see wfspec as-node", file=file))
     if EFFECT_ORDER[manifest["effects"]] < EFFECT_ORDER[derived["effects"]]:
-        issues.append(Issue("invalid_manifest", pointer("effects"), f"the workflow's steps have effects {derived['effects']!r}, so the step's must be at least that", file=file))
+        issues.append(Issue("invalid_manifest", pointer("effects"), f"the workflow's nodes have effects {derived['effects']!r}, so the node's must be at least that", file=file))
     if manifest.get("deterministic", False) and not derived["deterministic"]:
-        issues.append(Issue("invalid_manifest", pointer("deterministic"), "a step the workflow runs isn't deterministic, so the workflow isn't either", file=file))
+        issues.append(Issue("invalid_manifest", pointer("deterministic"), "a node the workflow runs isn't deterministic, so the workflow isn't either", file=file))
     missing = sorted(set(derived["secrets"]) - set(manifest.get("secrets", [])))
     if missing:
-        issues.append(Issue("invalid_manifest", pointer("secrets"), f"the workflow's steps need {', '.join(missing)}, so the step's secrets must include them", file=file))
+        issues.append(Issue("invalid_manifest", pointer("secrets"), f"the workflow's nodes need {', '.join(missing)}, so the node's secrets must include them", file=file))
     return issues

@@ -1,0 +1,32 @@
+{
+  "name": "test/m-no-required-outputs",
+  "version": "1.0.0",
+  "description": "A workflow node none of whose outputs is required.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "note": {
+        "type": "string"
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "note": {
+        "type": "string"
+      }
+    },
+    "required": []
+  },
+  "effects": "writes",
+  "secrets": [
+    "GITHUB_TOKEN"
+  ],
+  "runtime": {
+    "workflow": {
+      "path": "flows/inner.yaml",
+      "digest": "sha256:58373391cc9bf49a371f16dee65d79d99badc6758d4528b7e0c1c75148b0d2ee"
+    }
+  }
+}

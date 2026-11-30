@@ -1,0 +1,8 @@
+# A workflow node whose workflow keeps a subgraph that runs this same node (SPEC.md, [manifest.no-self]).
+name: test/m-loop-inside
+version: 1.0.0
+description: A workflow node whose subgraph runs it.
+inputSchema: { type: object, properties: {} }
+outputSchema: { type: object, properties: { done: { type: boolean } }, required: [done] }
+effects: none
+runtime: { workflow: { path: flows/loop.yaml, digest: "sha256:951ec34258e5fc85f23dd419e22730fc112c284489065152766452cfe24f4074" } }

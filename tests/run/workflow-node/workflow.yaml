@@ -1,0 +1,5 @@
+# A published workflow runs as a node, and its record holds the nodes inside it (SPEC.md, section 10.3).
+nodes:
+  shout: { uses: test/shout@1.0.0, with: { text: hi } }
+outputs:
+  loud: { from: nodes.shout.outputs.loud }
