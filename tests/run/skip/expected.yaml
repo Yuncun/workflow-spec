@@ -1,6 +1,6 @@
 status: succeeded
 outputs: { other: still runs }
-steps:
+nodes:
   first: { status: skipped, reason: the list is empty }
   loud: { status: skipped, reason: the list is empty }
   other: { status: succeeded }

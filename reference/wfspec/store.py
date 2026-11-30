@@ -52,7 +52,7 @@ class Store:
         return target
 
     def copy_out(self, value: dict, folder: Path, name: str) -> Path:
-        """A read-only copy of a stored file, for a step to read."""
+        """A read-only copy of a stored file, for a node to read."""
         target = Path(folder) / name
         shutil.copyfile(self.path_of(value), target)
         target.chmod(0o444)

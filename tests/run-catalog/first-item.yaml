@@ -6,4 +6,4 @@ outputSchema: { type: object, properties: { item: { type: string } }, required: 
 effects: none
 deterministic: true
 maySkip: true
-runtime: { process: { command: [python3, programs/step.py, first-item] } }
+runtime: { process: { command: [python3, programs/node.py, first-item] } }

@@ -1,0 +1,31 @@
+{
+  "name": "test/m-flow-uses-left-out",
+  "version": "1.0.0",
+  "description": "A workflow node whose workflow uses a node that is left out of the catalog.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {}
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "done": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "done"
+    ]
+  },
+  "effects": "reads",
+  "secrets": [
+    "GITHUB_TOKEN"
+  ],
+  "runtime": {
+    "workflow": {
+      "path": "flows/inner.yaml",
+      "digest": "sha256:c9bc8a7d3c694f0dfee4932aecba1bd63e6e0a32d77e2afa8063bbda008308b2"
+    }
+  }
+}

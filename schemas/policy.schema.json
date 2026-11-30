@@ -11,7 +11,7 @@
         "reads",
         "writes"
       ],
-      "description": "The highest effects a step may have. When it's missing, there is no limit."
+      "description": "The highest effects a node may have. When it's missing, there is no limit."
     },
     "secrets": {
       "type": "array",

@@ -1,4 +1,4 @@
-"""Reading YAML and JSON files, the spec's JSON Schemas, and catalogs of step manifests."""
+"""Reading YAML and JSON files, the spec's JSON Schemas, and catalogs of node manifests."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ class Issue:
     code: str
     path: str  # JSON Pointer into the checked file; "" is the whole file
     message: str
-    step: str | None = None
+    node: str | None = None
     input: str | None = None
     file: str | None = None
 
@@ -146,7 +146,7 @@ def load_document(path: Path):
         if not line.startswith(("%", "#")) and line.strip():
             break
         if line.startswith("%YAML") and line.split()[1:2] != ["1.2"]:
-            raise ParseError(f"{line.strip()}: a manifest or workflow is YAML 1.2")
+            raise ParseError(f"{line.strip()}: a node definition or workflow is YAML 1.2")
     try:
         if Path(path).suffix == ".json":
             doc = json.loads(text, object_pairs_hook=_unique_pairs)
@@ -315,24 +315,24 @@ def media_type_problems(value, schema, path: tuple = ()) -> list[str]:
 
 @dataclass
 class Catalog:
-    """The published steps a workflow can use, keyed by name@version."""
+    """The published nodes a workflow can use, keyed by name@version."""
 
-    steps: dict[str, dict] = field(default_factory=dict)
+    nodes: dict[str, dict] = field(default_factory=dict)
     files: dict[str, str] = field(default_factory=dict)
     problems: list[Issue] = field(default_factory=list)
     invalid: dict[str, str] = field(default_factory=dict)  # name@version -> why it was left out
 
     def versions(self, name: str) -> list[str]:
-        found = [ref.split("@", 1)[1] for ref in self.steps if ref.split("@", 1)[0] == name]
+        found = [ref.split("@", 1)[1] for ref in self.nodes if ref.split("@", 1)[0] == name]
         return sorted(found, key=_version_key)
 
     def names(self) -> list[str]:
-        return sorted({ref.split("@", 1)[0] for ref in self.steps})
+        return sorted({ref.split("@", 1)[0] for ref in self.nodes})
 
     def leave_out(self, ref: str, issues: list[Issue]) -> None:
         self.problems.extend(issues)
         self.invalid[ref] = issues[0].message
-        self.steps.pop(ref, None)
+        self.nodes.pop(ref, None)
 
 
 def _version_key(version: str) -> tuple:
@@ -341,8 +341,8 @@ def _version_key(version: str) -> tuple:
 
 
 def manifest_issues(doc, file: str | None = None) -> list[Issue]:
-    """Problems with one step manifest on its own (SPEC.md, section 5)."""
-    issues = schema_issues(doc, "urn:wfspec:schema:step", "invalid_manifest", file)
+    """Problems with one node manifest on its own (SPEC.md, section 5)."""
+    issues = schema_issues(doc, "urn:wfspec:schema:node", "invalid_manifest", file)
     if issues:
         return issues
 
@@ -384,9 +384,9 @@ def manifest_issues(doc, file: str | None = None) -> list[Issue]:
 
 
 def workflow_runtime_issues(manifest: dict, file: str | None) -> list[Issue]:
-    """A workflow step's file must exist next to its manifest, be a workflow, and have the digest the
+    """A workflow node's file must exist next to its manifest, be a workflow, and have the digest the
     manifest pins (SPEC.md, [manifest.workflow-file]). Whether it passes checking needs the catalog:
-    see publish.workflow_step_issues."""
+    see publish.workflow_node_issues."""
     runtime = manifest["runtime"].get("workflow")
     if not runtime or file is None:
         return []
@@ -397,7 +397,7 @@ def workflow_runtime_issues(manifest: dict, file: str | None) -> list[Issue]:
     except (OSError, ValueError) as exc:  # a name too long for the file system, or one it can't hold
         return [Issue("invalid_manifest", where, f"{runtime['path'][:80]!r} can't be opened: {exc}", file=file)]
     if not inside_folder:
-        return [Issue("invalid_manifest", where, f"{runtime['path']} isn't inside the manifest's folder", file=file)]
+        return [Issue("invalid_manifest", where, f"{runtime['path']} isn't inside the node definition's folder", file=file)]
     if not exists:
         return [Issue("invalid_manifest", where, f"there is no workflow file at {target}", file=file)]
     try:
@@ -408,7 +408,7 @@ def workflow_runtime_issues(manifest: dict, file: str | None) -> list[Issue]:
         return [Issue("invalid_manifest", where, f"{target} isn't a valid workflow; check it with wfspec check", file=file)]
     if digest(doc) != runtime["digest"]:
         return [Issue("invalid_manifest", pointer("runtime", "workflow", "digest"),
-                      f"{target} has the digest {digest(doc)}, not the one the manifest pins", file=file)]
+                      f"{target} has the digest {digest(doc)}, not the one the node definition pins", file=file)]
     return []
 
 
@@ -434,7 +434,7 @@ def load_catalog(dirs: list[Path], also: Path | None = None) -> Catalog:
             continue
         ref = _ref_of(doc)
         if ref in seen:  # [manifest.duplicate]: the first one read is kept, valid or not
-            catalog.problems.append(Issue("duplicate_step", "", f"{ref} is also defined in {seen[ref]}", file=file))
+            catalog.problems.append(Issue("duplicate_node", "", f"{ref} is also defined in {seen[ref]}", file=file))
             continue
         if ref:
             seen[ref] = file
@@ -445,14 +445,14 @@ def load_catalog(dirs: list[Path], also: Path | None = None) -> Catalog:
             else:
                 catalog.problems.extend(issues)
             continue
-        catalog.steps[ref] = doc
+        catalog.nodes[ref] = doc
         catalog.files[ref] = file
-    # Rules that need the catalog: the workflows inside workflow steps. Leaving one step out can
+    # Rules that need the catalog: the workflows inside workflow nodes. Leaving one node out can
     # break another, so repeat until nothing changes ([manifest.left-out]).
     changed = True
     while changed:
         changed = False
-        for ref, manifest in list(catalog.steps.items()):
+        for ref, manifest in list(catalog.nodes.items()):
             issues = catalog_issues(ref, manifest, catalog, catalog.files[ref])
             if issues:
                 catalog.leave_out(ref, issues)
@@ -461,15 +461,15 @@ def load_catalog(dirs: list[Path], also: Path | None = None) -> Catalog:
 
 
 def catalog_issues(ref: str, manifest: dict, catalog: Catalog, file: str | None) -> list[Issue]:
-    """The rules for one manifest that need the rest of its catalog: whether a workflow step can
+    """The rules for one manifest that need the rest of its catalog: whether a workflow node can
     run itself, and the workflow it runs (SPEC.md, [manifest.invalid])."""
-    from .publish import self_reach_issues, workflow_step_issues  # publish imports check, which imports this module
+    from .publish import self_reach_issues, workflow_node_issues  # publish imports check, which imports this module
 
     return (self_reach_issues(ref, manifest, catalog, file)
-            + workflow_step_issues(manifest, catalog, file))  # every problem of the stage (SPEC.md, Annex A.3)
+            + workflow_node_issues(manifest, catalog, file))  # every problem of the stage (SPEC.md, Annex A.3)
 
 
-def check_step(path: Path, dirs: list[Path]) -> list[Issue]:
+def check_node(path: Path, dirs: list[Path]) -> list[Issue]:
     """What loading the manifest in `path` into a catalog of the manifests in `dirs` reports about
     it. The manifest is read in its own place when it is in one of `dirs`, and last when it isn't."""
     target = Path(path).resolve()

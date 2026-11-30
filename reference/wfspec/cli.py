@@ -1,4 +1,4 @@
-"""Command line: wfspec check | check-step | run | as-step."""
+"""Command line: wfspec check | check-node | run | as-node."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from .check import check
 from .documents import (
     Issue,
     ParseError,
-    check_step,
+    check_node,
     load_catalog,
     load_document,
     manifest_issues,
     schema_issues,
 )
-from .publish import as_step
+from .publish import as_node
 from .run import Options, Runner
 from .store import Store
 
@@ -28,21 +28,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wfspec", description="The reference checker and runner for the workflow spec (see SPEC.md).")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("check", help="check a workflow against a catalog of step manifests")
+    p = sub.add_parser("check", help="check a workflow against a catalog of node definitions")
     p.add_argument("workflow", type=Path)
-    p.add_argument("--catalog", type=Path, action="append", required=True, help="folder of step manifests (repeatable)")
+    p.add_argument("--catalog", type=Path, action="append", required=True, help="folder of node definitions (repeatable)")
     p.add_argument("--policy", type=Path, help="caller policy file with maxEffects and secrets")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
 
-    p = sub.add_parser("check-step", help="check one step manifest")
+    p = sub.add_parser("check-node", help="check one node definition")
     p.add_argument("manifest", type=Path)
     p.add_argument("--catalog", type=Path, action="append", default=[],
-                   help="folder of the step manifests its workflow runs (repeatable); by default, the folder it's in")
+                   help="folder of the node definitions its workflow runs (repeatable); by default, the folder it's in")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
 
     p = sub.add_parser("run", help="run a workflow with the reference runner")
     p.add_argument("workflow", type=Path)
-    p.add_argument("--catalog", type=Path, action="append", required=True, help="folder of step manifests (repeatable)")
+    p.add_argument("--catalog", type=Path, action="append", required=True, help="folder of node definitions (repeatable)")
     p.add_argument("--input", action="append", default=[], metavar="NAME=VALUE", help="a workflow input; VALUE is read as JSON when it parses, otherwise as text")
     p.add_argument("--inputs", type=Path, help="a JSON or YAML file of workflow inputs")
     p.add_argument("--file", action="append", default=[], metavar="NAME=PATH[:TYPE]", help="a file input, stored by its content hash")
@@ -55,9 +55,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="let programs that don't write read this folder under your home folder (repeatable)")
     p.add_argument("--json", action="store_true", help="print the run record as JSON")
 
-    p = sub.add_parser("as-step", help="print the manifest a workflow gets when it is published")
+    p = sub.add_parser("as-node", help="print the node definition a workflow gets when it is published")
     p.add_argument("workflow", type=Path)
-    p.add_argument("--catalog", type=Path, action="append", required=True, help="folder of step manifests (repeatable)")
+    p.add_argument("--catalog", type=Path, action="append", required=True, help="folder of node definitions (repeatable)")
 
     args = parser.parse_args(argv)
     args.restart_argv = sys.argv[1:] if argv is None else None  # only a program started from the command line restarts
@@ -91,8 +91,8 @@ def _check(args) -> int:
     return 0 if out["ok"] else 1
 
 
-def _check_step(args) -> int:
-    found = check_step(args.manifest, args.catalog or [args.manifest.parent])
+def _check_node(args) -> int:
+    found = check_node(args.manifest, args.catalog or [args.manifest.parent])
     issues = [i.to_dict() for i in found]
     if args.json:
         print(json.dumps({"ok": not issues, "errors": issues}, indent=2, ensure_ascii=False))
@@ -159,7 +159,7 @@ def _input_value(raw: str, schema) -> object:
 
 
 def _print_run(record: dict, store: Store) -> None:
-    for sid, entry in record["steps"].items():
+    for sid, entry in record["nodes"].items():
         notes = []
         if entry.get("reason"):
             notes.append(entry["reason"])
@@ -183,11 +183,11 @@ def _fails_checking(workflow, catalog) -> bool:
     return bool(errors)
 
 
-def _as_step(args) -> int:
+def _as_node(args) -> int:
     workflow, catalog = load_document(args.workflow), load_catalog(args.catalog)
     if _fails_checking(workflow, catalog):
         return 1
-    manifest = as_step(workflow, catalog, str(args.workflow))
+    manifest = as_node(workflow, catalog, str(args.workflow))
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
     return 0
 
@@ -206,7 +206,7 @@ SECRETS_FD = "WFSPEC_SECRETS_FD"
 
 def _secrets(names: list[str], restart_argv: list[str] | None) -> dict[str, str]:
     """The values of the environment variables named with --secret. Any program of the same user,
-    a sandboxed step included, can read the environment another program started with, so when
+    a sandboxed node included, can read the environment another program started with, so when
     started from the command line this program starts again without them, receiving their values
     over a pipe instead."""
     if SECRETS_FD in os.environ:
@@ -242,9 +242,9 @@ def _count(n: int, word: str) -> str:
 
 _COMMANDS = {
     "check": _check,
-    "check-step": _check_step,
+    "check-node": _check_node,
     "run": _run,
-    "as-step": _as_step,
+    "as-node": _as_node,
 }
 
 if __name__ == "__main__":

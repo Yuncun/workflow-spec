@@ -1,0 +1,10 @@
+nodes:
+  again: { uses: subgraphs.again }
+outputs:
+  done: { from: nodes.again.outputs.done }
+subgraphs:
+  again:
+    nodes:
+      step: { uses: test/m-loop-inside@1.0.0 }
+    outputs:
+      done: { from: nodes.step.outputs.done }

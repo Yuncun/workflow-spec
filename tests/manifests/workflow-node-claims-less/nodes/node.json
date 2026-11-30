@@ -1,0 +1,29 @@
+{
+  "name": "test/m20",
+  "version": "1.0.0",
+  "description": "Open a weekly report issue, as a workflow.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {}
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "url"
+    ]
+  },
+  "effects": "none",
+  "deterministic": true,
+  "runtime": {
+    "workflow": {
+      "path": "flows/inner.yaml",
+      "digest": "sha256:9ec2ecbcbe99da8b575c9f81c7af07e1bca951f0bbdc6f46297d10639edfe834"
+    }
+  }
+}

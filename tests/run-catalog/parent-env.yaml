@@ -4,4 +4,4 @@ description: Say whether the environment the runner started with holds a variabl
 inputSchema: { type: object, properties: { name: { type: string } }, required: [name] }
 outputSchema: { type: object, properties: { seen: { type: boolean } }, required: [seen] }
 effects: none
-runtime: { process: { command: [python3, programs/step.py, parent-env] } }
+runtime: { process: { command: [python3, programs/node.py, parent-env] } }

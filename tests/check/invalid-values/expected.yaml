@@ -1,5 +1,5 @@
 ok: false
 errors:
-  - { code: invalid_value, path: "/steps/take/with/mode" }
-  - { code: invalid_value, path: "/steps/take/with/whole" }
+  - { code: invalid_value, path: "/nodes/take/with/mode" }
+  - { code: invalid_value, path: "/nodes/take/with/whole" }
 warnings: []

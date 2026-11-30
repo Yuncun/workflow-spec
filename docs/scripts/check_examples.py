@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pages import FENCE, ROOT, copied_pages  # noqa: E402
 
 yaml = YAML(typ="safe")
-CATALOG = ROOT / "examples" / "steps"
+CATALOG = ROOT / "examples" / "nodes"
 
 
 def kind_of(data) -> str:
@@ -26,7 +26,7 @@ def kind_of(data) -> str:
     if not isinstance(data, dict):
         return "other"
     keys = set(data)
-    if "steps" in keys:
+    if "nodes" in keys:
         return "workflow"
     if "runtime" in keys or {"name", "version"} <= keys:
         return "manifest"
@@ -47,26 +47,26 @@ def wfspec(*args: str) -> dict:
 
 
 def catalog_for(manifest: dict, scratch: Path) -> Path:
-    """The example catalog, less any manifest of the same name and version: an example of a step
+    """The example catalog, less any manifest of the same name and version: an example of a node
     that's in the catalog stands in for its file there, as a catalog holds one manifest per version."""
-    def same_step(folder, names):
+    def same_node(folder, names):
         if Path(folder) != CATALOG:
             return []
         return [n for n in names if n.endswith((".yaml", ".yml", ".json")) and (CATALOG / n).is_file()
-                and isinstance(step := yaml.load((CATALOG / n).read_text()), dict)
-                and (step.get("name"), step.get("version")) == (manifest.get("name"), manifest.get("version"))]
+                and isinstance(node := yaml.load((CATALOG / n).read_text()), dict)
+                and (node.get("name"), node.get("version")) == (manifest.get("name"), manifest.get("version"))]
 
     folder = Path(tempfile.mkdtemp(dir=scratch)) / "catalog"
-    shutil.copytree(CATALOG, folder, ignore=same_step)
+    shutil.copytree(CATALOG, folder, ignore=same_node)
     return folder
 
 
 def problems_of(kind: str, data, body: str, scratch: Path) -> list[str]:
     if kind == "manifest":
         folder = Path(tempfile.mkdtemp(dir=scratch))
-        path = folder / "step.yaml"
+        path = folder / "node.yaml"
         path.write_text(body)
-        result = wfspec("check-step", str(path), "--catalog", str(catalog_for(data, scratch)))
+        result = wfspec("check-node", str(path), "--catalog", str(catalog_for(data, scratch)))
     elif kind == "workflow":
         path = Path(tempfile.mkdtemp(dir=scratch)) / "workflow.yaml"
         path.write_text(body)

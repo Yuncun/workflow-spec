@@ -1,4 +1,4 @@
 status: failed
 error: invalid_output
-steps:
+nodes:
   made: { status: failed, error: invalid_output }

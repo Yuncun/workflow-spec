@@ -41,7 +41,7 @@ SECTIONS = [
     ]),
     ("Guides", [
         ("guides/write-a-workflow.md", "guides/write-a-workflow.md"),
-        ("guides/publish-a-step.md", "guides/publish-a-step.md"),
+        ("guides/publish-a-node.md", "guides/publish-a-node.md"),
     ]),
     ("Reference", "generated"),
     ("Project", [
@@ -304,7 +304,7 @@ def copy_page(source: str, page: str, text: str, page_of: dict[str, str], anchor
 
     def change(part: str) -> str:
         part = LINK.sub(link, part)
-        # "drafts/runtime.md: step runtimes" would read "Step runtimes: step runtimes".
+        # "drafts/runtime.md: node runtimes" would read "Node runtimes: node runtimes".
         part = part if not titles else re.sub(r"(\[([^\]]+)\]\([^)\s]+\)): ([^|\n]+?)(?=\s*(\||$))",
                       lambda m: m.group(1) if m.group(3).strip().lower() == m.group(2).lower() else m.group(0),
                       part, flags=re.M)
@@ -458,8 +458,8 @@ def codes_page(requirements: list[dict], spec_page: str) -> str:
     page = "reference/codes.md"
     run_schema = json.loads((ROOT / "schemas" / "run.schema.json").read_text())
     run_codes = enum_of(run_schema["properties"]["error"]["properties"]["code"], "a run's error code")
-    step_codes = enum_of(run_schema["$defs"]["stepRun"]["properties"]["error"]["properties"]["code"],
-                         "a step's error code")
+    node_codes = enum_of(run_schema["$defs"]["nodeRun"]["properties"]["error"]["properties"]["code"],
+                         "a node's error code")
     cases = expected_codes()
 
     def named_by(code: str) -> list[str]:
@@ -486,11 +486,11 @@ def codes_page(requirements: list[dict], spec_page: str) -> str:
     for code in check_codes:
         out.append(f"| [`{code}`](#{slugify(code)}) | {levels[code]} | {naming(code)} |")
     out += ["", "## Running", "",
-            "| Code | In a run's error | In a step's error | Requirements that name it |", "|---|---|---|---|"]
-    run_all = list(dict.fromkeys(run_codes + step_codes))
+            "| Code | In a run's error | In a node's error | Requirements that name it |", "|---|---|---|---|"]
+    run_all = list(dict.fromkeys(run_codes + node_codes))
     for code in run_all:
         out.append(f"| [`{code}`](#{slugify(code)}) | {'yes' if code in run_codes else '—'} "
-                   f"| {'yes' if code in step_codes else '—'} | {naming(code)} |")
+                   f"| {'yes' if code in node_codes else '—'} | {naming(code)} |")
     out += ["", "## Test cases for each code", ""]
     for code in check_codes + run_all:
         out += [f"### `{code}`", "", case_links(code), ""]
@@ -504,7 +504,7 @@ def codes_page(requirements: list[dict], spec_page: str) -> str:
 
 
 SCHEMA_PAGES = [
-    ("step.schema.json", "reference/schemas/step.md"),
+    ("node.schema.json", "reference/schemas/node.md"),
     ("workflow.schema.json", "reference/schemas/workflow.md"),
     ("file.schema.json", "reference/schemas/file.md"),
     ("run.schema.json", "reference/schemas/run.md"),
@@ -514,7 +514,7 @@ SCHEMA_PAGES = [
 # The section of SPEC.md whose "| Field | Required | Meaning |" table describes a schema's
 # fields. The build fails when the table and the schema don't list the same fields, or don't
 # agree on which are required.
-FIELD_TABLES = {"step.schema.json": "Step manifest", "workflow.schema.json": "Workflow file"}
+FIELD_TABLES = {"node.schema.json": "Node definition", "workflow.schema.json": "Workflow file"}
 
 SCHEMA_IDS: dict[str, tuple[str, str]] = {}
 
@@ -751,7 +751,7 @@ def cli_page() -> str:
 
 
 def examples_page() -> str:
-    groups = [("Steps", "examples/steps/*.yaml"), ("Workflows", "examples/workflows/*.yaml"),
+    groups = [("Nodes", "examples/nodes/*.yaml"), ("Workflows", "examples/workflows/*.yaml"),
               ("Run records", "examples/runs/*.json")]
     out = [front_matter(editLink=False), "# Examples", ""]
     for title, pattern in groups:

@@ -1,5 +1,5 @@
 ok: false
 errors:
-  - { code: missing_input, path: "/steps/take/with" }
-  - { code: unknown_input, path: "/steps/take/with/txt" }
+  - { code: missing_input, path: "/nodes/take/with" }
+  - { code: unknown_input, path: "/nodes/take/with/txt" }
 warnings: []

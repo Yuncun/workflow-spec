@@ -7,7 +7,7 @@ inputSchema:
       $ref: urn:wfspec:file
       x-mediaType: text/plain
       default: { digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000", mediaType: image/png, size: 1 }
-steps:
+nodes:
   read: { uses: test/read-file@1.0.0, with: { doc: { from: inputs.doc } } }
 outputs:
-  lines: { from: steps.read.outputs.lines }
+  lines: { from: nodes.read.outputs.lines }

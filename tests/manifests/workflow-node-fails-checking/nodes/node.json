@@ -1,0 +1,31 @@
+{
+  "name": "test/m22",
+  "version": "1.0.0",
+  "description": "Open a weekly report issue, as a workflow.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {}
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "url"
+    ]
+  },
+  "effects": "writes",
+  "secrets": [
+    "GITHUB_TOKEN"
+  ],
+  "runtime": {
+    "workflow": {
+      "path": "flows/inner.yaml",
+      "digest": "sha256:df04cd2d2b13e2a875c8b9e420b58fcfa9794e444e126d80d90ddeef984b70f2"
+    }
+  }
+}

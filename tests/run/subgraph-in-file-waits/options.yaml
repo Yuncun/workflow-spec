@@ -1,1 +1,1 @@
-needs: [workflow-step]
+needs: [workflow-node]

@@ -1,4 +1,4 @@
 status: failed
 error: failed
-steps:
+nodes:
   writing: { status: failed, error: failed }

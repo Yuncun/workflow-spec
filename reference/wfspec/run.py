@@ -1,8 +1,8 @@
 """The reference runner: the running rules in SPEC.md, section 9, with the `process` runtime in
 drafts/runtime.md and SPEC.md's `workflow` kind.
 
-It runs on one machine, one step at a time. On macOS it enforces `effects` for programs with the
-system sandbox: a `none` step gets no network, and neither a `none` nor a `reads` step may write
+It runs on one machine, one node at a time. On macOS it enforces `effects` for programs with the
+system sandbox: a `none` node gets no network, and neither a `none` nor a `reads` node may write
 outside its work folder.
 
 A program that starts runs for other programs can give each run its id, read the run's record from
@@ -26,15 +26,15 @@ from .publish import digest, pinned_workflow
 from .runtimes import Outcome, StepFailed, inside, run_process
 from .store import Store
 
-MAX_DEPTH = 32  # how deeply workflow steps may nest
+MAX_DEPTH = 32  # how deeply workflow nodes may nest
 
 
 class RunCancelled(BaseException):
     """Raise this in the thread that runs a run to cancel it, for example from a signal handler.
 
-    The run ends with the status `cancelled`. A step that was running fails with the runner's own
+    The run ends with the status `cancelled`. A node that was running fails with the runner's own
     code `x-cancelled` (SPEC.md, [run.error-codes]), since nothing says how far it got, and the
-    steps that hadn't started are skipped. It isn't an Exception, so no step runtime catches it."""
+    nodes that hadn't started are skipped. It isn't an Exception, so no node runtime catches it."""
 
 
 CANCELLED = "the run was cancelled"
@@ -62,9 +62,9 @@ class Options:
     sandbox: bool = True
     caller: str = field(default_factory=getpass.getuser)
     readable: list[Path] = field(default_factory=list)  # folders programs may read under the home folder
-    # Asked with a step's name@version and input values before it writes; False leaves the step out ([run.effects]).
+    # Asked with a node's name@version and input values before it writes; False leaves the node out ([run.effects]).
     approve: Callable[[str, dict], bool] | None = None
-    # Told the step id and the record so far when each step of the workflow starts, and again when it ends.
+    # Told the node id and the record so far when each node of the workflow starts, and again when it ends.
     watch: Callable[[str, dict], None] | None = None
 
 
@@ -79,7 +79,7 @@ class Runner:
     def run(self, workflow: dict, inputs: dict, run_id: str | None = None) -> dict:
         """Run a workflow and return its run record.
 
-        The record is saved in the store when the run starts, each time one of the workflow's steps
+        The record is saved in the store when the run starts, each time one of the workflow's nodes
         starts or ends, and when the run ends, so another program can read how far the run has got.
         `run_id` gives the record's id, for a caller that has to name the run before it starts."""
         record = {
@@ -90,7 +90,7 @@ class Runner:
             "caller": self.options.caller,
             "created": now(),
             "traceId": tokens.token_hex(16),
-            "steps": {},
+            "nodes": {},
         }
         result = check(workflow, self.catalog, self.options.policy)
         if not result.ok:  # SPEC.md, [run.check-first]
@@ -103,23 +103,23 @@ class Runner:
             return self._refuse(record, "invalid_input", f"the inputs don't fit the workflow's inputSchema: {problem}")
         record["inputs"] = values
         record["started"] = now()
-        record["steps"] = {sid: {"uses": step["uses"], "status": "pending" if sid in result.order else "not_needed"}
-                           for sid, step in workflow["steps"].items()}
+        record["nodes"] = {sid: {"uses": node["uses"], "status": "pending" if sid in result.order else "not_needed"}
+                           for sid, node in workflow["nodes"].items()}
         self._live, self._cancelled = record, False
         try:
             self._save(record)
-            steps, outputs, failed = self._steps(workflow, result, values)
-        except RunCancelled:  # between two steps; a step that is cancelled while it runs records that itself
+            nodes, outputs, failed = self._nodes(workflow, result, values)
+        except RunCancelled:  # between two nodes; a node that is cancelled while it runs records that itself
             self._cancelled = True
-            steps, failed = {sid: _cut_short(entry) for sid, entry in record["steps"].items()}, []
-            outputs = self._outputs(result, values, steps)
+            nodes, failed = {sid: _cut_short(entry) for sid, entry in record["nodes"].items()}, []
+            outputs = self._outputs(result, values, nodes)
         finally:
             self._live = None
-        record["steps"], record["outputs"] = steps, outputs
+        record["nodes"], record["outputs"] = nodes, outputs
         record["status"] = "cancelled" if self._cancelled else "failed" if failed else "succeeded"
         if failed and not self._cancelled:
-            first = steps[failed[0]]["error"]
-            record["error"] = {"code": first["code"], "message": f"step {failed[0]!r}: {first['message']}"}
+            first = nodes[failed[0]]["error"]
+            record["error"] = {"code": first["code"], "message": f"node {failed[0]!r}: {first['message']}"}
         record["ended"] = now()
         return self._save(record)
 
@@ -139,28 +139,28 @@ class Runner:
 
         record = {"id": run_id or "run_" + uuid.uuid4().hex[:12], "workflow": {"digest": "sha256:" + hashlib.sha256(raw).hexdigest()},
                   "inputs": {}, "status": "running", "caller": self.options.caller,
-                  "created": now(), "traceId": tokens.token_hex(16), "steps": {}}
+                  "created": now(), "traceId": tokens.token_hex(16), "nodes": {}}
         return self._refuse(record, "check_failed", f"the workflow can't be read: {message}")
 
-    def _steps(self, workflow: dict, result, values: dict, depth: int = 0) -> tuple[dict, dict, list[str]]:
-        """Run the needed steps in order (SPEC.md, sections 9.2 to 9.4). Returns the step records, the
-        workflow's outputs, and the ids of the steps that failed."""
+    def _nodes(self, workflow: dict, result, values: dict, depth: int = 0) -> tuple[dict, dict, list[str]]:
+        """Run the needed nodes in order (SPEC.md, sections 9.2 to 9.4). Returns the node records, the
+        workflow's outputs, and the ids of the nodes that failed."""
         done: dict[str, dict] = {}
         for sid in result.order:
-            step = workflow["steps"][sid]
+            node = workflow["nodes"][sid]
             if self._cancelled:
-                done[sid] = {"uses": step["uses"], "status": "skipped", "reason": CANCELLED}
+                done[sid] = {"uses": node["uses"], "status": "skipped", "reason": CANCELLED}
                 self._tell(sid, done[sid], depth)
                 continue
             blocked = [d for d in sorted(result.deps[sid]) if done[d]["status"] in ("failed", "skipped")]
             if blocked:  # [run.failure], [run.skip]
                 upstream = done[blocked[0]]
-                why = upstream.get("reason") if upstream["status"] == "skipped" else f"step {blocked[0]!r} failed"
-                done[sid] = {"uses": step["uses"], "status": "skipped", "reason": why or f"step {blocked[0]!r} skipped"}
+                why = upstream.get("reason") if upstream["status"] == "skipped" else f"node {blocked[0]!r} failed"
+                done[sid] = {"uses": node["uses"], "status": "skipped", "reason": why or f"node {blocked[0]!r} skipped"}
                 self._tell(sid, done[sid], depth)
                 continue
             given = {}
-            for name, value in (step.get("with") or {}).items():
+            for name, value in (node.get("with") or {}).items():
                 kind, x = split_value(value)
                 if kind == "literal":
                     given[name] = x
@@ -168,28 +168,28 @@ class Runner:
                 found, v = self._resolve(x, values, done)
                 if found:  # a missing value leaves the input unset, so its default applies ([run.missing-value])
                     given[name] = v
-            self._tell(sid, {"uses": step["uses"], "status": "running"}, depth)
-            subgraph = result.subgraphs[step["uses"].removeprefix(SUBGRAPH)] if step["uses"].startswith(SUBGRAPH) else None
-            done[sid] = self.run_step(step["uses"], given, depth, subgraph)
+            self._tell(sid, {"uses": node["uses"], "status": "running"}, depth)
+            subgraph = result.subgraphs[node["uses"].removeprefix(SUBGRAPH)] if node["uses"].startswith(SUBGRAPH) else None
+            done[sid] = self.run_node(node["uses"], given, depth, subgraph)
             self._tell(sid, done[sid], depth)
-        steps = {sid: done.get(sid, {"uses": workflow["steps"][sid]["uses"], "status": "not_needed"}) for sid in workflow["steps"]}
-        return steps, self._outputs(result, values, done), [sid for sid in result.order if done[sid]["status"] == "failed"]
+        nodes = {sid: done.get(sid, {"uses": workflow["nodes"][sid]["uses"], "status": "not_needed"}) for sid in workflow["nodes"]}
+        return nodes, self._outputs(result, values, done), [sid for sid in result.order if done[sid]["status"] == "failed"]
 
     def _outputs(self, result, values: dict, done: dict) -> dict:
-        """The workflow's outputs, leaving out those that depend on a step that didn't succeed."""
+        """The workflow's outputs, leaving out those that depend on a node that didn't succeed."""
         outputs = {}
         for name, source in result.outputs.items():
-            ref = f"inputs.{source.name}" if source.step is None else f"steps.{source.step}.outputs.{source.name}"
+            ref = f"inputs.{source.name}" if source.node is None else f"nodes.{source.node}.outputs.{source.name}"
             found, v = self._resolve(ref, values, done)
             if found:
                 outputs[name] = v
         return outputs
 
     def _tell(self, sid: str, entry: dict, depth: int) -> None:
-        if depth != 0:  # only the steps of the workflow itself, not of one used as a step
+        if depth != 0:  # only the nodes of the workflow itself, not of one used as a node
             return
         if self._live is not None:
-            self._live["steps"][sid] = entry
+            self._live["nodes"][sid] = entry
             self._save(self._live)
         if self.options.watch is not None:
             self.options.watch(sid, self._scrub(entry))
@@ -203,26 +203,26 @@ class Runner:
         outputs = entry.get("outputs", {}) if entry.get("status") == "succeeded" else {}
         return (m.group(2) in outputs), outputs.get(m.group(2))
 
-    # ---- one step -------------------------------------------------------------------------
+    # ---- one node -------------------------------------------------------------------------
 
-    def run_step(self, ref: str, given: dict, depth: int = 0, subgraph: Subgraph | None = None) -> dict:
-        """Run one step version with the given input values, and return its record (SPEC.md, sections 9.3 to 9.7).
+    def run_node(self, ref: str, given: dict, depth: int = 0, subgraph: Subgraph | None = None) -> dict:
+        """Run one node version with the given input values, and return its record (SPEC.md, sections 9.3 to 9.7).
         `subgraph` is the subgraph in the file that `ref` names (section 7.5); it has no digest of its own."""
-        manifest = self.catalog.steps[ref] if subgraph is None else subgraph.manifest
+        manifest = self.catalog.nodes[ref] if subgraph is None else subgraph.manifest
         entry: dict = {"uses": ref, "status": "running", "started": now(), "inputs": given}
         if subgraph is None:
             entry["digest"] = digest(manifest)
-        began = False  # whether the step itself has started, so cancelling can't have left it half done
+        began = False  # whether the node itself has started, so cancelling can't have left it half done
         try:
             if depth > MAX_DEPTH:
-                raise StepFailed("failed", f"steps nest more than {MAX_DEPTH} levels deep")
+                raise StepFailed("failed", f"nodes nest more than {MAX_DEPTH} levels deep")
             inputs = with_defaults(manifest["inputSchema"], given)
             entry["inputs"] = inputs
             problem = (json_problem(inputs) or value_problem(manifest["inputSchema"], inputs)
                        or next(iter(media_type_problems(inputs, manifest["inputSchema"])), None))
             if problem:  # [run.input-check], [types.media-type], [doc.numbers]
                 raise StepFailed("invalid_input", problem)
-            # A workflow writes only through the steps it runs, and each of those is asked about in turn.
+            # A workflow writes only through the nodes it runs, and each of those is asked about in turn.
             asks = manifest["effects"] == "writes" and next(iter(manifest["runtime"])) != "workflow"
             if asks and self.options.approve is not None and not self.options.approve(ref, self._scrub(inputs)):
                 entry.update(status="skipped", reason="not approved", ended=now())
@@ -233,10 +233,10 @@ class Runner:
                 entry.update(status="skipped", reason=self._redact(outcome.skipped))
             else:
                 entry.update(status="succeeded", outputs=outcome.outputs)
-        except RunCancelled:  # whoever started this step sees _cancelled and stops too
+        except RunCancelled:  # whoever started this node sees _cancelled and stops too
             self._cancelled = True
             if began:
-                entry.update(status="failed", error={"code": "x-cancelled", "message": f"{CANCELLED} while this step was running"})
+                entry.update(status="failed", error={"code": "x-cancelled", "message": f"{CANCELLED} while this node was running"})
             else:
                 entry.update(status="skipped", reason=CANCELLED)
         except StepFailed as exc:
@@ -249,7 +249,7 @@ class Runner:
         return entry
 
     def _once(self, ref: str, manifest: dict, inputs: dict, entry: dict, depth: int, subgraph: Subgraph | None) -> Outcome:
-        """Run a step once, and check its outputs. The runner retries no step ([run.writes-once])."""
+        """Run a node once, and check its outputs. The runner retries no node ([run.writes-once])."""
         outcome = self._execute(ref, manifest, inputs, entry, depth, subgraph)
         if outcome.logs:
             entry["logs"] = self.store.put_bytes(self._redact(outcome.logs), "text/plain", f"{ref.split('/')[1]}.log")
@@ -278,24 +278,24 @@ class Runner:
             runtime = manifest["runtime"]["workflow"]
             path = folder / runtime["path"]
             if not inside(path, folder) or not path.is_file():
-                raise StepFailed("pinned_mismatch", f"the workflow file {runtime['path']} isn't in the step's folder")
+                raise StepFailed("pinned_mismatch", f"the workflow file {runtime['path']} isn't in the node's folder")
             inner = pinned_workflow(path, runtime["digest"])
             if inner is None:  # [run.pinned]
-                raise StepFailed("pinned_mismatch", f"{runtime['path']} has changed since the step was published")
+                raise StepFailed("pinned_mismatch", f"{runtime['path']} has changed since the node was published")
             result = check(inner, self.catalog, self.options.policy)
             if not result.ok:
-                raise StepFailed("failed", "the workflow inside this step fails checking")
+                raise StepFailed("failed", "the workflow inside this node fails checking")
             return self._inner(inner, result, inputs, entry, depth)
-        raise StepFailed("failed", f"this runner doesn't run {kind!r} steps")
+        raise StepFailed("failed", f"this runner doesn't run {kind!r} nodes")
 
     def _inner(self, workflow: dict, result, inputs: dict, entry: dict, depth: int) -> Outcome:
-        """Run a checked workflow as one step ([run.workflow-step])."""
-        steps, outputs, failed = self._steps(workflow, result, with_defaults(workflow.get("inputSchema", {}), inputs), depth + 1)
-        entry["steps"] = steps
+        """Run a checked workflow as one node ([run.workflow-node])."""
+        nodes, outputs, failed = self._nodes(workflow, result, with_defaults(workflow.get("inputSchema", {}), inputs), depth + 1)
+        entry["nodes"] = nodes
         if self._cancelled:
             raise RunCancelled
         if failed:
-            raise StepFailed("failed", f"step {failed[0]!r} inside the workflow failed")
+            raise StepFailed("failed", f"node {failed[0]!r} inside the workflow failed")
         return Outcome(outputs=outputs)
 
     # ---- secrets ----------------------------------------------------------------------------
@@ -330,9 +330,9 @@ class Runner:
 
 
 def _cut_short(entry: dict) -> dict:
-    """A step's record in a run cancelled between two steps."""
+    """A node's record in a run cancelled between two nodes."""
     if entry["status"] == "pending":
         return {**entry, "status": "skipped", "reason": CANCELLED}
     if entry["status"] == "running":
-        return {**entry, "status": "failed", "error": {"code": "x-cancelled", "message": f"{CANCELLED} while this step was running"}}
+        return {**entry, "status": "failed", "error": {"code": "x-cancelled", "message": f"{CANCELLED} while this node was running"}}
     return entry

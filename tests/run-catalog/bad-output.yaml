@@ -5,4 +5,4 @@ inputSchema: { type: object, properties: {}, required: [] }
 outputSchema: { type: object, properties: { count: { type: integer } }, required: [count] }
 effects: none
 deterministic: true
-runtime: { process: { command: [python3, programs/step.py, bad-output] } }
+runtime: { process: { command: [python3, programs/node.py, bad-output] } }

@@ -1,0 +1,17 @@
+name: test/take-closed
+version: 1.0.0
+description: Take a text and nothing else, for checker tests.
+inputSchema:
+  type: object
+  properties:
+    text: { type: string }
+  required: [text]
+  additionalProperties: false
+outputSchema:
+  type: object
+  properties:
+    done: { type: boolean }
+  required: [done]
+effects: none
+deterministic: true
+runtime: { container: { image: example.test/take-closed:1.0.0 } }

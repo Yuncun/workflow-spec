@@ -6,11 +6,11 @@ inputSchema:
   properties:
     count: { type: int, default: 3 }
     label: { type: str }
-steps:
+nodes:
   take:
     uses: test/take-values@1.0.0
     with:
       text: { from: inputs.label }
       whole: { from: inputs.count }
 outputs:
-  done: { from: steps.take.outputs.done }
+  done: { from: nodes.take.outputs.done }

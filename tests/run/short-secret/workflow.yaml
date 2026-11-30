@@ -1,6 +1,6 @@
-# A secret of any length is hidden: here the step prints a three-character secret to its log
+# A secret of any length is hidden: here the node prints a three-character secret to its log
 # (SPEC.md, [run.secrets-hidden]).
-steps:
+nodes:
   shown: { uses: test/show-secrets@1.0.0 }
 outputs:
-  a_set: { from: steps.shown.outputs.a_set }
+  a_set: { from: nodes.shown.outputs.a_set }

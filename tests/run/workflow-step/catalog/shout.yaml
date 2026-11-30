@@ -1,8 +1,0 @@
-name: test/shout
-version: 1.0.0
-description: Give back the text in capitals, as a workflow.
-inputSchema: { type: object, properties: { text: { type: string } }, required: [text] }
-outputSchema: { type: object, properties: { loud: { type: string } }, required: [loud] }
-effects: none
-deterministic: true
-runtime: { workflow: { path: workflows/shout.yaml, digest: "sha256:aa46619311faeec5dd6d5840fb8c7188330494746416d9e0cbbad32982c38857" } }

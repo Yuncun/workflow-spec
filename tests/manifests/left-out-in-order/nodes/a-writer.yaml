@@ -1,0 +1,8 @@
+# Read first, and left out because its workflow uses a node that isn't in the catalog.
+name: test/m-writer
+version: 1.0.0
+description: A workflow node that writes and uses a node that doesn't exist.
+inputSchema: { type: object, properties: {} }
+outputSchema: { type: object, properties: {} }
+effects: writes
+runtime: { workflow: { path: flows/writer.yaml, digest: "sha256:0cb2f327e6e6bd87ad26073e175906a80b3b5e051c3d9f9ab6881cc57abc5ce4" } }

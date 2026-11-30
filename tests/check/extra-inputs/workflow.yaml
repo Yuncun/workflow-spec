@@ -1,0 +1,20 @@
+# A node whose inputSchema has additionalProperties takes inputs it doesn't declare, each a value that fits
+# additionalProperties (SPEC.md, [workflow.extra-inputs]).
+inputSchema:
+  type: object
+  properties:
+    criteria: { type: string }
+  required: [criteria]
+nodes:
+  idea:
+    uses: test/echo@1.0.0
+    with: { text: an idea }
+  take:
+    uses: test/take-extras@1.0.0
+    with:
+      text: Compare the idea with the criteria.
+      idea: { from: nodes.idea.outputs.text }
+      criteria: { from: inputs.criteria }
+      note: a literal
+outputs:
+  done: { from: nodes.take.outputs.done }

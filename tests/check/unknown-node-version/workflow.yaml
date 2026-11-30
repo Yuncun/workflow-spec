@@ -1,0 +1,4 @@
+nodes:
+  emit: { uses: test/emit-values@2.0.0 }
+outputs:
+  label: { from: nodes.emit.outputs.label }

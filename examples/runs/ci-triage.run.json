@@ -3,7 +3,7 @@
   "workflow": {
     "name": "acme/ci-triage",
     "version": "1.2.0",
-    "digest": "sha256:49bd3567a3d4692ae2e7dc86441a107976415d5fd92eef7565fd2293a55c82a1"
+    "digest": "sha256:69edd5e3ce48fb7376feb15d7dea9fb02ce332bca6a43509dc3226c6168fa3b3"
   },
   "inputs": {
     "repo": "acme/web",
@@ -20,7 +20,7 @@
   "started": "2026-11-07T19:40:03Z",
   "ended": "2026-11-07T19:41:12Z",
   "traceId": "0af7651916cd43dd8448eb211c80319c",
-  "steps": {
+  "nodes": {
     "logs": {
       "uses": "acme/fetch-ci-logs@2.1.0",
       "digest": "sha256:d3430eb9c4163bf5290c227fdd379ca064aac5f6e2505c048a7f2595e9971c06",

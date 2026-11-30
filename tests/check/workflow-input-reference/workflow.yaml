@@ -1,4 +1,4 @@
-# A workflow's own inputSchema follows the same rule as a manifest: only file references. One that
+# A workflow's own inputSchema follows the same rule as a node definition: only file references. One that
 # breaks it isn't compared with the inputs it feeds (SPEC.md, [check.all-at-once]).
 inputSchema:
   type: object
@@ -7,9 +7,9 @@ inputSchema:
   properties:
     topic: { $ref: "#/$defs/word" }
   required: [topic]
-steps:
+nodes:
   take:
     uses: test/take-values@1.0.0
     with: { text: { from: inputs.topic } }
 outputs:
-  done: { from: steps.take.outputs.done }
+  done: { from: nodes.take.outputs.done }

@@ -1,8 +1,8 @@
 ok: true
 errors: []
 warnings:
-  - { code: type_unchecked, path: "/steps/take/with/any_file" }
-  - { code: type_unchecked, path: "/steps/take/with/either" }
-  - { code: type_unchecked, path: "/steps/take/with/strings" }
-  - { code: type_unchecked, path: "/steps/take/with/text" }
-  - { code: type_unchecked, path: "/steps/take/with/textfile" }
+  - { code: type_unchecked, path: "/nodes/take/with/any_file" }
+  - { code: type_unchecked, path: "/nodes/take/with/either" }
+  - { code: type_unchecked, path: "/nodes/take/with/strings" }
+  - { code: type_unchecked, path: "/nodes/take/with/text" }
+  - { code: type_unchecked, path: "/nodes/take/with/textfile" }

@@ -8,17 +8,17 @@ inputSchema:
     pr: { type: integer, minimum: 1 }
   required: [repo, pr]
 outputs:
-  comment: { from: steps.post.outputs.url }
-steps:
+  comment: { from: nodes.post.outputs.url }
+nodes:
   diff:
     uses: acme/fetch-pr-diff@1.2.0
     with: { repo: { from: inputs.repo }, pr: { from: inputs.pr } }
   summary:
     uses: acme/summarize-diff@1.0.0
-    with: { diff: { from: steps.diff.outputs.diff }, audience: everyone, max_words: 150 }
+    with: { diff: { from: nodes.diff.outputs.diff }, audience: everyone, max_words: 150 }
   post:
     uses: acme/post-pr-comment@1.1.0
     with:
       repo: { from: inputs.repo }
       pr: { from: inputs.pr }
-      body: { from: steps.summary.outputs.summary }
+      body: { from: nodes.summary.outputs.summary }

@@ -1,4 +1,4 @@
-"""Checking a workflow against a catalog of step manifests (SPEC.md, section 8)."""
+"""Checking a workflow against a catalog of node manifests (SPEC.md, section 8)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ from .documents import EFFECT_ORDER, Catalog, Issue, media_type_problems, pointe
 from .types import Finding, assignable
 
 INPUT_REF = re.compile(r"^inputs\.([A-Za-z_][A-Za-z0-9_-]*)\Z")  # \Z: Python's $ would allow a final newline
-OUTPUT_REF = re.compile(r"^steps\.([a-z][a-z0-9_-]*)\.outputs\.([A-Za-z_][A-Za-z0-9_-]*)\Z")
+OUTPUT_REF = re.compile(r"^nodes\.([a-z][a-z0-9_-]*)\.outputs\.([A-Za-z_][A-Za-z0-9_-]*)\Z")
+NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*\Z")  # an input's or output's name ([types.json-schema])
 NO_INPUTS = {"type": "object", "properties": {}}
 SUBGRAPH = "subgraphs."  # how `uses` names a subgraph in the file (SPEC.md, section 7.5)
 _EFFECT_WORDS = {
@@ -26,28 +27,28 @@ _EFFECT_WORDS = {
 
 @dataclass
 class Source:
-    """Where a referenced value comes from: a workflow input, or a step's output."""
+    """Where a referenced value comes from: a workflow input, or a node's output."""
 
-    step: str | None  # None for a workflow input
+    node: str | None  # None for a workflow input
     name: str
-    schema: dict | None  # None when the step isn't in the catalog
+    schema: dict | None  # None when the node isn't in the catalog
     optional: bool  # the value may be absent
 
     def describe(self) -> str:
-        if self.step is None:
+        if self.node is None:
             return f"workflow input {self.name!r}"
-        return f"output {self.name!r} of step {self.step!r}"
+        return f"output {self.name!r} of node {self.node!r}"
 
 
 @dataclass
 class Result:
     errors: list[Issue] = field(default_factory=list)
     warnings: list[Issue] = field(default_factory=list)
-    needed: list[str] = field(default_factory=list)  # steps a run would execute, in file order
-    order: list[str] = field(default_factory=list)  # the needed steps, each after what it references
+    needed: list[str] = field(default_factory=list)  # nodes a run would execute, in file order
+    order: list[str] = field(default_factory=list)  # the needed nodes, each after what it references
     outputs: dict[str, Source] = field(default_factory=dict)  # the workflow's outputs, resolved
-    deps: dict[str, set[str]] = field(default_factory=dict)  # step -> steps it references
-    manifests: dict[str, dict] = field(default_factory=dict)  # step -> the manifest it was checked against, when known
+    deps: dict[str, set[str]] = field(default_factory=dict)  # node -> nodes it references
+    manifests: dict[str, dict] = field(default_factory=dict)  # node -> the manifest it was checked against, when known
     subgraphs: dict[str, Subgraph] = field(default_factory=dict)  # the file's subgraphs, by name
 
     @property
@@ -68,7 +69,7 @@ class Subgraph:
 
     workflow: dict
     result: Result
-    manifest: dict | None  # what a step that uses it is checked against; None when it fails checking or is in a loop
+    manifest: dict | None  # what a node that uses it is checked against; None when it fails checking or is in a loop
 
 
 def split_value(value) -> tuple[str, object]:
@@ -94,7 +95,7 @@ class _File:
 
     def __init__(self, subgraphs: dict, catalog: Catalog, policy: dict | None):
         self.workflows, self.catalog, self.policy = subgraphs, catalog, policy
-        uses = {name: {s["uses"].removeprefix(SUBGRAPH) for s in sub["steps"].values() if s["uses"].startswith(SUBGRAPH)} & set(subgraphs)
+        uses = {name: {s["uses"].removeprefix(SUBGRAPH) for s in sub["nodes"].values() if s["uses"].startswith(SUBGRAPH)} & set(subgraphs)
                 for name, sub in subgraphs.items()}
         self.loops = _cycles(uses, list(subgraphs))  # [workflow.subgraph-use]
         self.looped = {name for group in self.loops for name in group}
@@ -109,7 +110,7 @@ class _File:
             result = _Checker(workflow, self.catalog, self.policy, self).run()
             manifest = None
             if result.ok and name not in self.looped:
-                # [workflow.subgraph-use]: a `workflow` step's manifest, as [publish.as-step] derives it, pinned with its file
+                # [workflow.subgraph-use]: a `workflow` node's manifest, as [publish.as-node] derives it, pinned with its file
                 kept = {k: workflow[k] for k in ("title", "description") if k in workflow}
                 manifest = kept | _derived(workflow, result) | {"runtime": {"workflow": {}}}
             self.checked[name] = Subgraph(workflow, result, manifest)
@@ -125,11 +126,11 @@ class _Checker:
         self.result = Result()
         self.used_inputs: set[str] = set()
 
-    def error(self, code, path, message, step=None, input=None):
-        self.result.errors.append(Issue(code, path, message, step, input))
+    def error(self, code, path, message, node=None, input=None):
+        self.result.errors.append(Issue(code, path, message, node, input))
 
-    def warn(self, code, path, message, step=None, input=None):
-        self.result.warnings.append(Issue(code, path, message, step, input))
+    def warn(self, code, path, message, node=None, input=None):
+        self.result.warnings.append(Issue(code, path, message, node, input))
 
     def run(self) -> Result:
         issues = schema_issues(self.wf, "urn:wfspec:schema:workflow", "invalid_workflow")
@@ -140,12 +141,12 @@ class _Checker:
         if top:
             self.file = _File(self.wf.get("subgraphs", {}), self.catalog, self.policy)
         self.inputs = self.wf.get("inputSchema", NO_INPUTS)
-        self.steps = self.wf["steps"]
-        self.deps: dict[str, set[str]] = {sid: set() for sid in self.steps}
+        self.nodes = self.wf["nodes"]
+        self.deps: dict[str, set[str]] = {sid: set() for sid in self.nodes}
         self._check_inputs()
-        self.manifests = {sid: self._manifest(sid, step) for sid, step in self.steps.items()}
-        for sid in self.steps:
-            self._check_step(sid)
+        self.manifests = {sid: self._manifest(sid, node) for sid, node in self.nodes.items()}
+        for sid in self.nodes:
+            self._check_node(sid)
         self._check_outputs()
         self._check_graph()
         if top:
@@ -183,55 +184,59 @@ class _Checker:
                 if problem:  # [check.invalid-value], [types.media-type]
                     self.error("invalid_value", pointer("inputSchema", "properties", name, "default"), f"the default doesn't fit the input: {problem}")
 
-    def _manifest(self, sid: str, step: dict) -> dict | None:
-        uses = step["uses"]
+    def _manifest(self, sid: str, node: dict) -> dict | None:
+        uses = node["uses"]
         if uses.startswith(SUBGRAPH):
             name = uses.removeprefix(SUBGRAPH)
             if name not in self.file.workflows:
                 message = f"the file has no subgraph {name!r}" + _suggest(name, self.file.workflows)
-                self.error("unknown_step", pointer("steps", sid, "uses"), message, step=sid)
+                self.error("unknown_node", pointer("nodes", sid, "uses"), message, node=sid)
                 return None
             # A subgraph in a loop, or one that fails checking, is reported where it is, not again here.
             return None if name in self.file.looped else self.file.get(name).manifest
-        manifest = self.catalog.steps.get(uses)
+        manifest = self.catalog.nodes.get(uses)
         if manifest is None:
             name, version = uses.split("@", 1)
             versions = self.catalog.versions(name)
             if uses in self.catalog.invalid:
-                message = f"{uses} is in the catalog, but its manifest is invalid: {self.catalog.invalid[uses]}"
+                message = f"{uses} is in the catalog, but its node definition is invalid: {self.catalog.invalid[uses]}"
             elif versions:
                 message = f"{name} has no version {version}; the catalog has {', '.join(versions)}"
             else:
-                message = f"there is no step named {name} in the catalog" + _suggest(name, self.catalog.names())
-            self.error("unknown_step", pointer("steps", sid, "uses"), message, step=sid)
+                message = f"there is no node named {name} in the catalog" + _suggest(name, self.catalog.names())
+            self.error("unknown_node", pointer("nodes", sid, "uses"), message, node=sid)
         return manifest
 
-    def _check_step(self, sid: str):
-        step = self.steps[sid]
+    def _check_node(self, sid: str):
+        node = self.nodes[sid]
         manifest = self.manifests[sid]
-        given = step.get("with") or {}
+        given = node.get("with") or {}
         props = manifest["inputSchema"]["properties"] if manifest else {}
         required = set(manifest["inputSchema"].get("required", [])) if manifest else set()
+        extra = manifest["inputSchema"].get("additionalProperties", False) if manifest else False
         for name, value in given.items():
-            where = pointer("steps", sid, "with", name)
-            known = manifest is not None and name in props
+            where = pointer("nodes", sid, "with", name)
+            # [workflow.extra-inputs]: an input the node doesn't declare takes additionalProperties as its schema.
+            schema = props[name] if name in props else extra if extra is not False and NAME.match(name) else None
+            known = manifest is not None and schema is not None
             if manifest is not None and not known:
-                self.error("unknown_input", where, f"{step['uses']} has no input {name!r}" + _suggest(name, props, "its inputs"), sid, name)
+                why = "; a name has only letters, digits, _ and -, and starts with a letter or _" if extra is not False else _suggest(name, props, "its inputs")
+                self.error("unknown_input", where, f"{node['uses']} has no input {name!r}" + why, sid, name)
             kind, payload = split_value(value)
             if kind == "reference":
                 source = self._resolve(payload, where, sid, name)
                 if known and source is not None and source.schema is not None:
-                    self._check_types(source, props[name], name in required, where, sid, name)
+                    self._check_types(source, schema, name in required, where, sid, name)
             elif known:
-                problem = value_problem(props[name], payload) or next(iter(media_type_problems(payload, props[name])), None)
+                problem = value_problem(schema, payload) or next(iter(media_type_problems(payload, schema)), None)
                 if problem:  # [check.invalid-value], [types.media-type]
                     self.error("invalid_value", where, problem, sid, name)
         if manifest is None:
             return
         for name in sorted(required - set(given)):
             if not _has_default(props.get(name)):
-                self.error("missing_input", pointer("steps", sid, "with"), f"{step['uses']} needs input {name!r}", sid, name)
-        self._check_policy(sid, step, manifest)
+                self.error("missing_input", pointer("nodes", sid, "with"), f"{node['uses']} needs input {name!r}", sid, name)
+        self._check_policy(sid, node, manifest)
 
     def _resolve(self, ref, where: str, sid: str | None = None, name: str | None = None) -> Source | None:
         if not isinstance(ref, str):
@@ -251,8 +256,8 @@ class _Checker:
         match = OUTPUT_REF.match(ref)
         if match:
             upstream, output = match.groups()
-            if upstream not in self.steps:
-                self.error("unknown_reference", where, f"there is no step {upstream!r}" + _suggest(upstream, self.steps, "the steps"), sid, name)
+            if upstream not in self.nodes:
+                self.error("unknown_reference", where, f"there is no node {upstream!r}" + _suggest(upstream, self.nodes, "the nodes"), sid, name)
                 return None
             if sid is not None:
                 self.deps[sid].add(upstream)
@@ -264,14 +269,14 @@ class _Checker:
                 self.error(
                     "unknown_reference",
                     where,
-                    f"step {upstream!r} ({self.steps[upstream]['uses']}) has no output {output!r}" + _suggest(output, outputs["properties"], "its outputs"),
+                    f"node {upstream!r} ({self.nodes[upstream]['uses']}) has no output {output!r}" + _suggest(output, outputs["properties"], "its outputs"),
                     sid,
                     name,
                 )
                 return None
             schema = outputs["properties"][output]  # a schema of false never has a value ([types.maybe-missing])
             return Source(upstream, output, schema, schema is False or output not in outputs.get("required", []))
-        self.error("bad_reference", where, f"{ref!r} isn't a reference; write inputs.<name> or steps.<id>.outputs.<name>", sid, name)
+        self.error("bad_reference", where, f"{ref!r} isn't a reference; write inputs.<name> or nodes.<id>.outputs.<name>", sid, name)
         return None
 
     def _check_types(self, source: Source, target: dict, required: bool, where: str, sid: str, name: str):
@@ -287,28 +292,28 @@ class _Checker:
             self.warn(
                 "type_unchecked",
                 where,
-                _explain(source, name, findings) + ". The value is checked when the step runs",
+                _explain(source, name, findings) + ". The value is checked when the node runs",
                 sid,
                 name,
             )
 
-    def _check_policy(self, sid: str, step: dict, manifest: dict):
+    def _check_policy(self, sid: str, node: dict, manifest: dict):
         if not self.policy:
             return
-        where = pointer("steps", sid, "uses")
+        where = pointer("nodes", sid, "uses")
         limit = self.policy.get("maxEffects")
         if limit and EFFECT_ORDER[manifest["effects"]] > EFFECT_ORDER[limit]:
             self.error(
                 "effects_not_allowed",
                 where,
-                f"{step['uses']} {_EFFECT_WORDS[manifest['effects']]}; this caller may only run steps whose effects are at most {limit!r}",
+                f"{node['uses']} {_EFFECT_WORDS[manifest['effects']]}; this caller may only run nodes whose effects are at most {limit!r}",
                 sid,
             )
         if "secrets" in self.policy:
             granted = set(self.policy["secrets"])
             for secret in manifest.get("secrets", []):
                 if secret not in granted:
-                    self.error("secret_not_granted", where, f"{step['uses']} needs the secret {secret}, which this caller doesn't have", sid)
+                    self.error("secret_not_granted", where, f"{node['uses']} needs the secret {secret}, which this caller doesn't have", sid)
 
     def _check_outputs(self):
         for name, ref in (self.wf.get("outputs") or {}).items():
@@ -327,16 +332,16 @@ class _Checker:
             self.result.warnings += [replace(i, path=inside + i.path) for i in result.warnings]
 
     def _check_graph(self):
-        order = list(self.steps)
+        order = list(self.nodes)
         for cycle in _cycles(self.deps, order):
-            self.error("cycle", pointer("steps", cycle[0]), "these steps depend on each other in a loop: " + ", ".join(cycle), step=cycle[0])
+            self.error("cycle", pointer("nodes", cycle[0]), "these nodes depend on each other in a loop: " + ", ".join(cycle), node=cycle[0])
         writes = {sid for sid, m in self.manifests.items() if m and m["effects"] == "writes"}
         unknown = {sid for sid, m in self.manifests.items() if m is None}
         if not self.wf.get("outputs") and not writes and not unknown:
-            self.error("no_outputs", "", "the workflow has no outputs and no step that writes, so a run would do nothing")
+            self.error("no_outputs", "", "the workflow has no outputs and no node that writes, so a run would do nothing")
             self.result.warnings.clear()  # no warnings after no_outputs (SPEC.md, Annex A.4)
             return
-        roots = {s.step for s in self.result.outputs.values() if s.step} | writes | unknown
+        roots = {s.node for s in self.result.outputs.values() if s.node} | writes | unknown
         needed = _closure(roots, self.deps)
         self.result.needed = [sid for sid in order if sid in needed]
         self.result.deps = self.deps
@@ -344,10 +349,10 @@ class _Checker:
             self.result.order = _run_order(self.result.needed, self.deps)
         for sid in order:
             if sid not in needed:
-                self.warn("step_never_runs", pointer("steps", sid), "no output uses this step and it doesn't write, so a run would skip it", step=sid)
+                self.warn("node_never_runs", pointer("nodes", sid), "no output uses this node and it doesn't write, so a run would skip it", node=sid)
         for name in self.inputs["properties"]:
             if name not in self.used_inputs:
-                self.warn("unused_input", pointer("inputSchema", "properties", name), f"no step or output uses input {name!r}")
+                self.warn("unused_input", pointer("inputSchema", "properties", name), f"no node or output uses input {name!r}")
 
 
 def _explain(source: Source, name: str, findings: list[Finding]) -> str:
@@ -390,12 +395,12 @@ def _closure(roots: set[str], deps: dict[str, set[str]]) -> set[str]:
 
 
 def closure(roots: set[str], deps: dict[str, set[str]]) -> set[str]:
-    """The given steps and every step they reference, directly or not."""
+    """The given nodes and every node they reference, directly or not."""
     return _closure(roots, deps)
 
 
 def _run_order(needed: list[str], deps: dict[str, set[str]]) -> list[str]:
-    """Each needed step after the steps it references; ties keep file order."""
+    """Each needed node after the nodes it references; ties keep file order."""
     done: list[str] = []
     waiting = list(needed)
     while waiting:
@@ -406,10 +411,10 @@ def _run_order(needed: list[str], deps: dict[str, set[str]]) -> list[str]:
 
 
 def _cycles(deps: dict[str, set[str]], order: list[str]) -> list[list[str]]:
-    """Groups of steps that depend on each other (Tarjan's algorithm), each in file order."""
+    """Groups of nodes that depend on each other (Tarjan's algorithm), each in file order."""
     index: dict[str, int] = {}
     low: dict[str, int] = {}
-    sys.setrecursionlimit(max(sys.getrecursionlimit(), 3 * len(order) + 1000))  # visit() goes one level deeper per step in a chain
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 3 * len(order) + 1000))  # visit() goes one level deeper per node in a chain
     stack: list[str] = []
     on_stack: set[str] = set()
     found: list[list[str]] = []

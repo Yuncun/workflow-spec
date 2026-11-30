@@ -1,0 +1,27 @@
+{
+  "name": "test/m25",
+  "version": "1.0.0",
+  "description": "A workflow node whose workflow runs this same node (SPEC.md, [manifest.no-self]).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {}
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "done": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "done"
+    ]
+  },
+  "effects": "none",
+  "runtime": {
+    "workflow": {
+      "path": "flows/loop.yaml",
+      "digest": "sha256:4126d4b71b2f61c01438d18b8a96dd809128f160f38f194873711547203ccbce"
+    }
+  }
+}

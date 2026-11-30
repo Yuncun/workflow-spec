@@ -1,0 +1,6 @@
+status: failed
+error: failed
+outputs: {}
+nodes:
+  broken: { status: failed, error: failed }
+  both: { status: skipped }

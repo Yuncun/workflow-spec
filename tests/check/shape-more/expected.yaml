@@ -1,7 +1,7 @@
 ok: false
 errors:
-  - { code: type_mismatch, path: "/steps/take/with/only_a" }
-  - { code: type_mismatch, path: "/steps/take/with/textfile" }
+  - { code: type_mismatch, path: "/nodes/take/with/only_a" }
+  - { code: type_mismatch, path: "/nodes/take/with/textfile" }
 warnings:
-  - { code: type_unchecked, path: "/steps/take/with/closed" }
-  - { code: type_unchecked, path: "/steps/take/with/record" }
+  - { code: type_unchecked, path: "/nodes/take/with/closed" }
+  - { code: type_unchecked, path: "/nodes/take/with/record" }

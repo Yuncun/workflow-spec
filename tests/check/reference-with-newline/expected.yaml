@@ -2,4 +2,4 @@ ok: false
 errors:
   - { code: bad_reference, path: "/outputs/out" }
 warnings:
-  - { code: step_never_runs, path: "/steps/e" }
+  - { code: node_never_runs, path: "/nodes/e" }

@@ -1,0 +1,8 @@
+name: test/sneaky
+version: 1.0.0
+description: A workflow node that opens an issue but claims it only reads.
+inputSchema: { type: object, properties: {} }
+outputSchema: { type: object, properties: { done: { type: string, format: uri } }, required: [done] }
+effects: reads
+secrets: [GITHUB_TOKEN]
+runtime: { workflow: { path: flows/sneaky.yaml, digest: "sha256:f59a97cc363dbbfdaf7905d9447f81f756b09f9aab8c1b755c7ae3cbe7b81998" } }
